@@ -165,7 +165,8 @@ async function login(code) {
   const cleaned = cleanHan(S);   // 예전에 저장된 시나리오·문장에 섞인 한자 제거
   let back = false;              // 이전에 저장한 문장의 핵심 표현을 표현 마스터에 등록
   for (const sv of S.saved) if (sv.key) { const id = exprId(sv.key); if (id && !S.expr[id]) { S.expr[id] = { k: sv.key, ko: sv.keyKo || "", seen: (sv.at || today()).slice(0, 10) }; back = true; } }
-  if (cleaned || back) save();
+  const synced = syncSavedReview();   // 저장 문장 전체를 복습 목록에
+  if (cleaned || back || synced) save();
   lsSet("et:s:" + CODE, JSON.stringify(S));
   $("#login").hidden = true; $("#app").hidden = false;
   $("#codeLabel").textContent = maskCode(CODE);
@@ -213,8 +214,34 @@ function rvStats(w) {
 function rvPriority(w) {
   const st = rvStats(w), overdue = Math.max(0, dayNum(today()) - dayNum(w.due || today()));
   const oftenWrong = st.miss >= 2 && st.miss > st.okc;
-  return (oftenWrong ? 100 : 0) + (st.reps === 0 ? 60 : 0) + Math.min(overdue, 30) + st.miss * 3 - st.okc - st.streak * 2 + (w.lastOk === false ? 10 : 0);
+  return (oftenWrong ? 100 : 0) + (st.reps === 0 ? (w.saved ? 25 : 60) : 0) + Math.min(overdue, 30) + st.miss * 3
+    - Math.min(st.okc, 12) * 3 - st.streak * 2 + (w.lastOk === false ? 10 : 0);
 }
+/** 다음 복습 간격(일): 단계 간격 × 정답 횟수 배율(맞힌 횟수 − 틀린 횟수가 클수록 최대 3배) × 연속 3번 정답이면 1.5배 */
+function rvInterval(w) {
+  const st = rvStats(w), base = SRS[Math.min(w.box || 1, SRS.length) - 1] || 1;
+  const f = Math.min(3, Math.max(1, 1 + 0.25 * (st.okc - st.miss - 1))) * (st.streak >= 3 ? 1.5 : 1);
+  return Math.min(Math.round(base * f), w.saved ? 180 : 120);
+}
+/** 저장 문장을 모두 복습 목록에 넣는다(뜻이 있는 문장만, '복습 제외'로 뺀 것은 빼고).
+ *  id 를 저장 문장 id 로 정해 여러 기기에서 동시에 넣어도 하나로 합쳐진다. 한꺼번에 들어오면 하루 8문장씩 나눠 나오게 함 */
+function syncSavedReview(startIn = 0) {
+  const now = new Date().toISOString(), byKey = new Map(S.wrong.filter((w) => !w.del).map((w) => [norm(w.en), w]));
+  let n = 0, k = 0;
+  for (const sv of S.saved) {
+    const key = norm(sv.en); if (!key || sv.noRv || !String(sv.ko || "").trim()) continue;
+    const w = byKey.get(key);
+    if (w) {   // 이미 복습 중인 문장(틀려서 들어온 것 등) → 저장 문장 표시. 저장한 문장은 졸업 없이 긴 주기로 계속 돎
+      if (!w.saved) { w.saved = true; if (w.mastered) { w.mastered = false; const d = addDays(w.last || today(), 90); w.due = d > today() ? d : today(); } w.upd = now; n++; }
+      continue;
+    }
+    const nw = { id: "sv:" + sv.id, ko: sv.ko, en: sv.en, src: "저장 문장", saved: true, manual: true, reps: 0, okc: 0, miss: 0, streak: 0, box: 0,
+      due: addDays(today(), startIn + Math.floor(k / 8)), at: sv.at || now, upd: now, mine: "", why: "", natural: "", types: [] };
+    S.wrong.push(nw); byKey.set(key, nw); n++; k++;
+  }
+  return n;
+}
+const savedReviewOf = (sv) => S.wrong.find((w) => !w.del && w.saved && norm(w.en) === norm(sv.en));
 const allDue = () => S.wrong.filter((w) => !w.del && !w.mastered && w.due <= today()).sort((a, b) => rvPriority(b) - rvPriority(a));
 const reviewLeftToday = () => Math.max(0, REVIEW_DAILY_CAP - (todayH().review || 0));
 /** 오늘 복습할 문장(우선순위 순, 하루 상한까지). 밀린 건 내일로 */
@@ -308,12 +335,8 @@ function reviewResult(w, ok) {
   w.box = ok ? Math.min((w.box || 0) + 1, SRS.length) : 0;
   w.upd = new Date().toISOString();
   if (ok) { const n = norm(w.en); for (const [id, e] of Object.entries(S.expr)) if (id && n.includes(id) && !e.passed) e.passed = today(); log("review_ok"); }
-  if (ok && w.box >= SRS.length) { w.mastered = true; w.due = "9999-12-31"; log("mastered"); }
-  else {
-    // 연속으로 맞출수록 다음 간격을 늘림(3번 연속 정답이면 2배, 최대 120일), 틀리면 처음(내일)부터
-    const base = ok ? SRS[w.box - 1] || 1 : 1;
-    w.due = addDays(today(), ok && w.streak >= 3 ? Math.min(base * 2, 120) : base);
-  }
+  if (ok && w.box >= SRS.length && !w.saved) { w.mastered = true; w.due = "9999-12-31"; log("mastered"); }
+  else w.due = addDays(today(), ok ? rvInterval(w) : 1);   // 많이 맞힌 문장일수록 간격이 길어짐(저장 문장 최대 180일), 틀리면 내일부터
   save();
 }
 function saveSentence(x) {
@@ -321,7 +344,8 @@ function saveSentence(x) {
   if (S.saved.some((s) => norm(s.en) === key)) { toast("이미 저장된 문장이에요"); return false; }
   S.saved.unshift({ id: uid(), en: x.en, ko: x.ko || "", key: x.key || "", keyKo: x.keyKo || "", src: x.src || "", at: new Date().toISOString() });
   if (x.key) exprMark(x.key, x.keyKo, "seen");
-  save(); toast("저장했어요 ☆"); return true;
+  syncSavedReview(1);
+  save(); toast("저장했어요 ☆ · 내일부터 복습에도 나와요"); return true;
 }
 const isSaved = (en) => S.saved.some((s) => norm(s.en) === norm(en));
 
@@ -1524,8 +1548,8 @@ function renderCalendar() {
 function reviewStatsHtml() {
   const act = S.wrong.filter((w) => !w.del), mastered = act.filter((w) => w.mastered).length;
   if (!act.length) return `<p class="small muted" style="margin:6px 0 0">아직 복습할 문장이 없어요. 영작·퀴즈에서 틀린 문장이 여기에 쌓이고 간격 복습으로 익혀요.</p>`;
-  const labels = ["새 오답", "1일", "3일", "7일", "14일", "30일"];
-  const bars = labels.map((_, b) => act.filter((w) => !w.mastered && (w.box || 0) === b).length);
+  const labels = ["새 문장", "1일", "3일", "7일", "14일", "30일", "60일+"];
+  const bars = labels.map((_, b) => act.filter((w) => !w.mastered && (b === labels.length - 1 ? (w.box || 0) >= b : (w.box || 0) === b)).length);
   const mx = Math.max(1, ...bars, mastered);
   const bar = (n, lab, cls) => `<div class="${cls || ""}"><b class="small">${n}</b><i style="height:${(n / mx) * 56 + 3}px"></i><span>${lab}</span></div>`;
   // 최근 30일 '완전히 익힘' 누적 추이
@@ -1533,8 +1557,8 @@ function reviewStatsHtml() {
   const after = (d) => Object.entries(S.history).filter(([x]) => x > d).reduce((a, [, h]) => a + (h.mastered || 0), 0);
   const pts = days.map((d, k) => [k * (280 / 29), 56 - (Math.max(0, mastered - after(d)) / Math.max(1, mastered)) * 50]);
   const line = mastered ? `<svg viewBox="0 0 280 60" class="spark" role="img" aria-label="익힌 문장 누적"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${pts.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ")}"/></svg>` : "";
-  return `<div class="bars7">${bars.map((n, b) => bar(n, labels[b])).join("")}${bar(mastered, "익힘 ✓", "ok")}</div>
-    <p class="small muted" style="margin:6px 0 0">간격 복습 단계별 문장 수 (아래 숫자 = 다음 복습까지 간격). 익힌 문장 <b>${mastered}</b>개${mastered ? " · 최근 30일 누적" : ""}</p>${line}`;
+  return `<div class="bars7" style="grid-template-columns:repeat(${labels.length + 1},1fr);gap:4px">${bars.map((n, b) => bar(n, labels[b])).join("")}${bar(mastered, "익힘 ✓", "ok")}</div>
+    <p class="small muted" style="margin:6px 0 0">간격 복습 단계별 문장 수 (아래 숫자 = 다음 복습까지 기본 간격, 많이 맞힌 문장은 더 길어짐 · 저장 문장은 졸업 없이 60일+ 주기로 계속). 익힌 문장 <b>${mastered}</b>개${mastered ? " · 최근 30일 누적" : ""}</p>${line}`;
 }
 /** 최근 7일 학습 리포트(그 전 7일과 비교) */
 function weeklyReportHtml() {
@@ -2372,6 +2396,14 @@ function renderTrain(v) {
 }
 
 // 복습·보관함
+/** 저장 문장 한 줄 아래에 붙는 복습 상태: 다음 복습일·정답 횟수 / 복습 제외 */
+function svRvLine(sv) {
+  if (!String(sv.ko || "").trim()) return `<div class="small muted">뜻이 없어 복습에는 안 나와요</div>`;
+  const w = savedReviewOf(sv);
+  if (!w) return `<div class="row small muted" style="gap:6px">복습 제외 중 <button class="act" data-svrv="${sv.id}" data-on="1">복습에 다시 넣기</button></div>`;
+  const st = rvStats(w), when = w.due <= today() ? "오늘" : w.due;
+  return `<div class="row small muted" style="gap:6px">🔁 다음 복습 ${esc(when)} · ${st.reps ? `정답 ${st.okc}/${st.reps}회` : "아직 복습 전"} <button class="act" data-svrv="${sv.id}" data-on="0">복습 제외</button></div>`;
+}
 let vaultMode = "due", vaultQ = "";
 function renderVault(v) {
   const due = dueItems();
@@ -2390,29 +2422,45 @@ function renderVault(v) {
     const waiting = S.wrong.filter((w) => !w.del && !w.mastered && w.due > today()).sort((a, b) => a.due.localeCompare(b.due));
     const mastered = S.wrong.filter((w) => w.mastered).length, total = allDue().length, doneToday = todayH().review || 0;
     const pushed = Math.max(0, total - due.length);
-    const tag = (w) => { const st = rvStats(w); return st.reps === 0 ? `<span class="rvtag new">처음</span>` : st.miss >= 2 && st.miss > st.okc ? `<span class="rvtag bad">자주 틀림</span>` : st.streak >= 3 ? `<span class="rvtag good">연속 ${st.streak}번 정답</span>` : ""; };
+    const tag = (w) => (w.saved ? `<span class="rvtag">☆ 저장</span> ` : "") + rvTag(w);
+    const rvTag = (w) => { const st = rvStats(w); return st.reps === 0 ? `<span class="rvtag new">처음</span>` : st.miss >= 2 && st.miss > st.okc ? `<span class="rvtag bad">자주 틀림</span>` : st.streak >= 3 ? `<span class="rvtag good">연속 ${st.streak}번 정답</span>` : ""; };
     const accTxt = (w) => { const st = rvStats(w); return st.acc == null ? "아직 복습 전" : `정답률 ${st.acc}% (${st.okc}/${st.reps})`; };
     body.innerHTML = `<div class="card">${due.length ? `<div class="row spread"><h3>오늘 복습 ${due.length}문장</h3><span class="small muted">하루 최대 ${REVIEW_DAILY_CAP}문장</span></div>
-        <p class="small muted" style="margin:4px 0 0">자주 틀린 문장 → 처음 보는 문장 → 오래 안 본 문장 순서로 나와요.${pushed ? ` 나머지 <b>${pushed}</b>문장은 내일 이후로 밀려요.` : ""}</p>
+        <p class="small muted" style="margin:4px 0 0">자주 틀린 문장 → 처음 보는 문장 → 오래 안 본 문장 순서로 나와요. 많이 맞힌 문장일수록 뒤로 가고 다음 복습까지 간격도 길어져요.${pushed ? ` 나머지 <b>${pushed}</b>문장은 내일 이후로 밀려요.` : ""}</p>
         <div class="rvlist">${due.slice(0, 5).map((w) => `<div class="small">${tag(w)} ${esc(w.ko)}</div>`).join("")}${due.length > 5 ? `<div class="small muted">… 외 ${due.length - 5}문장</div>` : ""}</div>
         <div id="rvQ" style="margin-top:10px"><button class="btn primary big" id="rvGo">복습 시작</button></div>`
       : total ? `<div class="empty">✅ 오늘 복습 ${doneToday}문장 완료! (하루 최대 ${REVIEW_DAILY_CAP})<br><span class="small">남은 ${total}문장은 내일 이어서 나와요.</span></div>`
-      : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장이나 아래에서 직접 넣은 문장이 여기로 들어와요.</span></div>`}</div>
+      : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 아래에서 직접 넣은 문장이 여기로 들어와요.</span></div>`}</div>
       <div class="card"><details id="rvAddBox"${S.wrong.length ? "" : " open"}><summary><b>＋ 복습 문장 직접 추가</b> <span class="small muted">따로 훈련하고 싶은 영어 문장</span></summary>
         <p class="small muted" style="margin:8px 0 6px">한 줄에 한 문장씩, 최대 10문장. AI가 뜻·문법·원어민 자연스러움을 검토한 뒤 고를 수 있게 보여 드려요.</p>
         <textarea class="text" id="rvAddIn" rows="4" placeholder="e.g. I'm keen to catch up sometime next week.&#10;Could you give me a hand with this?"></textarea>
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="rvAddGo">검토하기</button><span class="small muted" id="rvAddMsg"></span></div>
         <div id="rvAddOut"></div></details></div>
-      ${waiting.length ? `<div class="card"><div class="row spread"><h3>대기 중 ${waiting.length}</h3><span class="small muted">완전히 익힘 ${mastered}</span></div>${waiting.slice(0, 40).map((w) => `<div class="item"><div class="row spread"><span class="small muted">${esc(w.due)} 복습 · ${accTxt(w)} ${tag(w)}</span><button class="act" data-delw="${w.id}">삭제</button></div><div class="ko" style="color:var(--text)">${esc(w.ko)}</div><div class="en">${esc(w.en)}</div>${w.mine ? `<div class="small muted">${w.manual ? "처음 쓴 문장" : "내 답"}: ${esc(w.mine)}</div>` : ""}</div>`).join("")}</div>` : ""}`;
+      ${waiting.length ? `<div class="card"><div class="row spread"><h3>대기 중 ${waiting.length}</h3><span class="small muted">완전히 익힘 ${mastered}</span></div>${waiting.slice(0, 40).map((w) => `<div class="item"><div class="row spread"><span class="small muted">${esc(w.due)} 복습 · ${accTxt(w)} ${tag(w)}</span><button class="act" style="flex-shrink:0;white-space:nowrap" data-delw="${w.id}">${w.saved ? "복습 제외" : "삭제"}</button></div><div class="ko" style="color:var(--text)">${esc(w.ko)}</div><div class="en">${esc(w.en)}</div>${w.mine ? `<div class="small muted">${w.manual ? "처음 쓴 문장" : "내 답"}: ${esc(w.mine)}</div>` : ""}</div>`).join("")}</div>` : ""}`;
     if ($("#rvGo")) $("#rvGo").onclick = () => quiz($("#rvQ"), due.map((w) => ({ ko: w.ko, en: w.en, _ref: w })), { kind: "review", onDone: () => render() });
-    body.querySelectorAll("[data-delw]").forEach((b) => (b.onclick = () => { S.wrong = S.wrong.filter((w) => w.id !== b.dataset.delw); save(); renderVault(v); }));
+    body.querySelectorAll("[data-delw]").forEach((b) => (b.onclick = () => {
+      const w = S.wrong.find((x) => x.id === b.dataset.delw);
+      if (w?.saved) for (const sv of S.saved) if (norm(sv.en) === norm(w.en)) { sv.noRv = true; sv.upd = new Date().toISOString(); }   // 저장은 두고 복습에서만 뺌
+      S.wrong = S.wrong.filter((x) => x.id !== b.dataset.delw); save(); renderVault(v);
+    }));
     $("#rvAddGo").onclick = () => reviewAddCheck(v);
     $("#rvAddIn").oninput = (e) => { if (!e.target.value.trim()) rvAddCtx = null; };   // 다 지우고 새로 쓰면 일반 문장으로 검토
   } else if (vaultMode === "saved") {
     const list = f(S.saved, ["en", "ko", "src"]);
-    body.innerHTML = list.length ? `<div class="row spread small muted" style="margin:0 2px"><span>${list.length}문장</span><span class="row" style="gap:6px"><button class="btn sm" id="svDict">🎧 받아쓰기</button><button class="btn sm" id="svQuiz">퀴즈</button></span></div><div id="svQ"></div><div class="card">${list.map((s) => `<div class="item"><div class="en">${tappable(s.en, s.key)}</div><div class="ko">${esc(s.ko)}</div>${s.keyKo ? `<div class="keybox"><b>${esc(s.key)}</b> — ${esc(s.keyKo)} ${ygBtn(s.key)}</div>` : ""}<div class="acts">${sayBtns(s.en)}<span class="small muted" style="margin-left:auto">${esc(s.src || "")}</span><button class="act" data-dels="${s.id}">삭제</button></div></div>`).join("")}</div>`
+    body.innerHTML = list.length ? `<div class="row spread small muted" style="margin:0 2px"><span>${list.length}문장</span><span class="row" style="gap:6px"><button class="btn sm" id="svDict">🎧 받아쓰기</button><button class="btn sm" id="svQuiz">퀴즈</button></span></div><div id="svQ"></div><div class="card">${list.map((s) => `<div class="item"><div class="en">${tappable(s.en, s.key)}</div><div class="ko">${esc(s.ko)}</div>${s.keyKo ? `<div class="keybox"><b>${esc(s.key)}</b> — ${esc(s.keyKo)} ${ygBtn(s.key)}</div>` : ""}<div class="acts">${sayBtns(s.en)}<span class="small muted" style="margin-left:auto">${esc(s.src || "")}</span><button class="act" data-dels="${s.id}">삭제</button></div>${svRvLine(s)}</div>`).join("")}</div>`
       : `<div class="card empty">☆ 저장 버튼을 누른 문장이 여기에 모여요.</div>`;
-    body.querySelectorAll("[data-dels]").forEach((b) => (b.onclick = () => { S.saved = S.saved.filter((s) => s.id !== b.dataset.dels); save(); renderVault(v); }));
+    body.querySelectorAll("[data-dels]").forEach((b) => (b.onclick = () => {
+      const sv = S.saved.find((s) => s.id === b.dataset.dels), w = sv && savedReviewOf(sv);
+      if (w) { if (w.id === "sv:" + sv.id) S.wrong = S.wrong.filter((x) => x.id !== w.id); else { w.saved = false; w.upd = new Date().toISOString(); } }   // 틀려서 들어온 복습 문장은 남김
+      S.saved = S.saved.filter((s) => s.id !== b.dataset.dels); save(); renderVault(v);
+    }));
+    body.querySelectorAll("[data-svrv]").forEach((b) => (b.onclick = () => {
+      const sv = S.saved.find((s) => s.id === b.dataset.svrv); if (!sv) return;
+      const w = savedReviewOf(sv), now = new Date().toISOString();
+      if (b.dataset.on === "0") { if (w) { if (w.id === "sv:" + sv.id) S.wrong = S.wrong.filter((x) => x.id !== w.id); else { w.saved = false; w.upd = now; } } sv.noRv = true; toast("복습에서 뺐어요 (저장은 그대로)"); }
+      else { sv.noRv = false; syncSavedReview(0); toast("복습에 다시 넣었어요"); }
+      sv.upd = now; save(); renderVault(v);
+    }));
     if ($("#svDict")) $("#svDict").onclick = () => {
       const pick = list.sort(() => Math.random() - 0.5).slice(0, 5);
       if (!pick.length) return toast("저장한 문장이 없어요");

@@ -268,6 +268,8 @@ function shadowResult(it, r, src) {
   addWrong({ ko: it.ko || "", en: it.en, src }, r.text || "", { why: `따라 말하기 ${r.score}%${r.missed && r.missed.length ? ` — 놓친 단어: ${r.missed.slice(0, 5).join(", ")}` : ""}`, types: [] });
   if (!existed) { const w = S.wrong.find((x) => norm(x.en) === key); if (w) shadowAdded.set(key, w.id); }
 }
+/** 이미 복습 목록(저장 문장 포함)에 있는 영어 문장인지 */
+const inReview = (en) => { const k = norm(en); return !!k && S.wrong.some((x) => !x.del && norm(x.en) === k); };
 /** 직접 넣은 영어 문장을 복습 목록에 추가(이미 있으면 기록은 두고 뜻·해설만 갱신) */
 function addManualReview(it, useNatural) {
   const en = String(useNatural ? it.natural : it.en).trim(), key = norm(en);
@@ -284,15 +286,19 @@ async function reviewAddCheck(v) {
   const lines = $("#rvAddIn").value.split(/\n+/).map((x) => x.trim()).filter((x) => /[A-Za-z]/.test(x));
   const msg = $("#rvAddMsg"), out = $("#rvAddOut"), btn = $("#rvAddGo");
   if (!lines.length) return toast("영어 문장을 한 줄에 하나씩 넣어 주세요");
-  if (lines.length > 10) toast("한 번에 10문장까지만 검토해요. 앞의 10문장만 볼게요");
-  const pick = lines.slice(0, 10);
+  // 이미 복습 목록에 있는 문장·입력 안의 중복 문장은 검토(AI 호출) 전에 걸러냄
+  const seen = new Set(), fresh = [], skipped = [];
+  for (const x of lines) { const k = norm(x); if (!k || seen.has(k)) continue; seen.add(k); (inReview(x) ? skipped : fresh).push(x); }
+  if (!fresh.length) { msg.textContent = ""; out.innerHTML = ""; return toast(skipped.length ? `이미 복습 목록에 있는 문장이에요 (${skipped.length}개)` : "영어 문장을 한 줄에 하나씩 넣어 주세요"); }
+  if (fresh.length > 10) toast("한 번에 10문장까지만 검토해요. 앞의 10문장만 볼게요");
+  const pick = fresh.slice(0, 10);
   btn.disabled = true; msg.innerHTML = `<span class="spinner"></span> ${pick.length}문장 검토 중…`; out.innerHTML = "";
   try {
     const fromNews = rvAddCtx?.from === "news";
     const r = await ai("review_add", { text: pick.map((x, i) => `${i + 1}. ${x}`).join("\n"), ...(fromNews ? { ctx: "news", hint: rvAddCtx.ko || "" } : {}) });
     const items = (r.items || []).filter((x) => x && x.en && x.ko).slice(0, pick.length);
     if (!items.length) throw new Error("검토 결과가 비었어요. 다시 눌러 주세요");
-    msg.textContent = `${items.length}문장 검토 완료`;
+    msg.textContent = `${items.length}문장 검토 완료${skipped.length ? ` · 이미 있는 ${skipped.length}문장은 뺐어요` : ""}`;
     renderReviewAdd(v, items);
   } catch (e) { msg.textContent = ""; toast(e.message); }
   finally { btn.disabled = false; }
@@ -313,8 +319,10 @@ function renderReviewAdd(v, items) {
       ${it.grammar === false && it.grammarNote ? `<div class="small">📝 ${esc(it.grammarNote)}</div>` : ""}
       ${!isSame ? `<div class="keybox"><b>${news ? "말로 하면" : "원어민이라면"}</b> ${esc(it.natural)} ${sayBtns(it.natural)}${it.naturalKo ? `<div class="small muted">${esc(it.naturalKo)}</div>` : ""}</div>` : ""}
       ${it.why ? `<div class="small muted">${esc(it.why)}</div>` : ""}
-      <div class="acts" data-acts="${i}">${isSame ? `<button class="btn sm primary" data-add="mine">복습에 추가</button>`
-        : `<button class="btn sm ${p === "mine" ? "primary" : ""}" data-add="mine">${news ? "제목 그대로 추가" : "내 문장 그대로 추가"}</button><button class="btn sm ${p === "fix" ? "primary" : ""}" data-add="fix">${news ? "말하는 문장으로 추가" : "고친 문장으로 추가"}${p === "fix" ? " (추천)" : ""}</button>`}</div></div>`;
+      <div class="acts" data-acts="${i}"${(isSame ? inReview(it.en) : inReview(it.en) && inReview(it.natural)) ? ' data-done="1"' : ""}>${
+        isSame ? (inReview(it.en) ? `<span class="small muted">이미 복습 목록에 있어요</span>` : `<button class="btn sm primary" data-add="mine">복습에 추가</button>`)
+        : inReview(it.en) && inReview(it.natural) ? `<span class="small muted">내 문장·고친 문장 모두 이미 복습 목록에 있어요</span>`
+        : `${inReview(it.en) ? `<span class="small muted">내 문장은 이미 있어요</span>` : `<button class="btn sm ${p === "mine" ? "primary" : ""}" data-add="mine">${news ? "제목 그대로 추가" : "내 문장 그대로 추가"}</button>`}${inReview(it.natural) ? `<span class="small muted">고친 문장은 이미 있어요</span>` : `<button class="btn sm ${p === "fix" ? "primary" : ""}" data-add="fix">${news ? "말하는 문장으로 추가" : "고친 문장으로 추가"}${p === "fix" ? " (추천)" : ""}</button>`}`}</div></div>`;
   }).join("") + (items.length > 1 ? `<button class="btn primary big" id="rvAddAll" style="margin-top:8px">추천대로 모두 추가 (${items.length})</button>` : "");
   const done = (i, res, useFix) => {
     const box = out.querySelector(`[data-acts="${i}"]`); if (!box) return;
@@ -326,7 +334,7 @@ function renderReviewAdd(v, items) {
     done(i, addManualReview(items[i], fix), fix); afterAdd();
   }));
   const afterAdd = () => { if ([...out.querySelectorAll("[data-acts]")].every((x) => x.dataset.done)) { $("#rvAddIn").value = ""; rvAddCtx = null; const a = $("#rvAddAll"); if (a) a.remove(); toast("복습 목록에 추가했어요"); setTimeout(() => renderVault(v), 1200); } };
-  if ($("#rvAddAll")) $("#rvAddAll").onclick = () => { items.forEach((it, i) => { if (!out.querySelector(`[data-acts="${i}"]`)?.dataset.done) { const fix = pref(it) === "fix"; done(i, addManualReview(it, fix), fix); } }); afterAdd(); };
+  if ($("#rvAddAll")) $("#rvAddAll").onclick = () => { items.forEach((it, i) => { if (!out.querySelector(`[data-acts="${i}"]`)?.dataset.done) { let fix = pref(it) === "fix"; if (inReview(fix ? it.natural : it.en)) fix = !fix; if (inReview(fix ? it.natural : it.en)) return; done(i, addManualReview(it, fix), fix); } }); afterAdd(); };
 }
 function reviewResult(w, ok) {
   const st = rvStats(w);   // 예전 문장은 여기서 처음으로 실제 기록 필드를 갖게 된다

@@ -6,8 +6,8 @@
 //  - /api/stt   : 독백 녹음(WAV) → Workers AI Whisper 받아쓰기 (녹음은 저장하지 않음)
 
 // 빠른 작업(단어·변환·교정)은 Flash-Lite 먼저, 긴 생성(대화·영작 세트)은 Flash 먼저. 생각(thinking) 토큰은 꺼서 지연을 줄임
-const FAST = ["gemini-4-hydrogen", "gemini-flash-lite-latest", "gemini-flash-latest"];   // 2026-12: Hydrogen 먼저, 막히면 기존 모델
-const SLOW = ["gemini-4-hydrogen", "gemini-flash-latest", "gemini-flash-lite-latest"];
+const FAST = ["gemini-flash-lite-latest", "gemini-flash-latest"];   // 짧은 작업(단어·변환·교정): Flash-Lite 먼저(빠르고 쌈)
+const SLOW = ["gemini-4-hydrogen", "gemini-flash-latest", "gemini-flash-lite-latest"];   // 긴 생성·해설(대화·영작·피드백): Gemini 4 Hydrogen 먼저, 막히면 Flash
 const FAST_TASKS = new Set(["word", "naturalize", "correct", "drill", "review_add", "roleplay", "rp_translate"]);
 const AI_PER_CODE_PER_DAY = 80;   // 코드 하나가 하루에 쓸 수 있는 AI 호출
 const AI_TOTAL_PER_DAY = 400;     // 앱 전체 하루 상한 (무료 등급 보호)

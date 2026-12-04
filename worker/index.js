@@ -6,8 +6,8 @@
 //  - /api/stt   : 독백 녹음(WAV) → Workers AI Whisper 받아쓰기 (녹음은 저장하지 않음)
 
 // 빠른 작업(단어·변환·교정)은 Flash-Lite 먼저, 긴 생성(대화·영작 세트)은 Flash 먼저. 생각(thinking) 토큰은 꺼서 지연을 줄임
-const FAST = ["gemini-flash-lite-latest", "gemini-flash-latest"];
-const SLOW = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+const FAST = ["gemini-4-hydrogen", "gemini-flash-lite-latest", "gemini-flash-latest"];   // 2026-12: Hydrogen 먼저, 막히면 기존 모델
+const SLOW = ["gemini-4-hydrogen", "gemini-flash-latest", "gemini-flash-lite-latest"];
 const FAST_TASKS = new Set(["word", "naturalize", "correct", "drill", "review_add", "roleplay", "rp_translate"]);
 const AI_PER_CODE_PER_DAY = 80;   // 코드 하나가 하루에 쓸 수 있는 AI 호출
 const AI_TOTAL_PER_DAY = 400;     // 앱 전체 하루 상한 (무료 등급 보호)
@@ -255,7 +255,7 @@ async function callGemini(env, prompt, task) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYS }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 }, maxOutputTokens: fast ? 1800 : 4000 },
+            generationConfig: { temperature: 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
           }),
         });
       } catch { lastErr = "시간 초과"; break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로

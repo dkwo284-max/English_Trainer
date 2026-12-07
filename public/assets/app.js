@@ -172,6 +172,8 @@ async function login(code) {
   $("#codeLabel").textContent = maskCode(CODE);
   go(location.hash.slice(1) || "home");
   takePendingAdd();
+  { let iv = null; try { iv = JSON.parse(sessionStorage.getItem("et:pendingInterview") || "null"); sessionStorage.removeItem("et:pendingInterview"); } catch {}
+    if (iv?.title) interviewSheet(iv); }
 }
 let rvAddCtx = null;   // 외부에서 보낸 문장의 출처({from:"news", ko}) — 검토 요청·출처 표시에 사용
 function takePendingAdd() {
@@ -1426,6 +1428,54 @@ $("#codeChip").onclick = () => {
   $("#logout").onclick = async () => { if (dirty) await push(); lsDel("et:code"); location.hash = ""; location.reload(); };
 };
 
+// ── 생활 상황 역할극 팩 · 영어 면접 연습 ──
+const LIFE_PACK = ["gp-visit", "pharmacy", "bank-account", "rental-viewing", "property-repair", "school-enrol", "parent-teacher", "daycare-pickup"];
+function renderLifeCard() {
+  const box = $("#lifeCard"); if (!box) return;
+  const list = LIFE_PACK.map((id) => SCENARIOS.find((s) => s.id === id)).filter(Boolean);
+  box.innerHTML = `<div class="row spread"><h3>🎭 생활 상황 역할극</h3><span class="small muted">AI가 상대역</span></div>
+    <p class="small muted" style="margin:4px 0 8px">병원·약국·은행·렌트·학교에서 실제로 오가는 대화를 AI 상대와 말로 연습해요. 대본은 '스피킹'에서 먼저 볼 수 있어요.</p>
+    <div class="chips">${list.map((s) => `<button class="chip" data-life="${esc(s.id)}">${esc(s.title.split(" — ")[0])}</button>`).join("")}<button class="chip" id="ivGo">💼 영어 면접 연습</button></div>`;
+  box.querySelectorAll("[data-life]").forEach((b) => (b.onclick = () => startRoleplay(SCENARIOS.find((s) => s.id === b.dataset.life))));
+  $("#ivGo").onclick = () => interviewSheet();
+}
+/** 영어 면접 연습: 직무·회사·공고 요점으로 면접관 역할극 (채용 레이더에서 ?interview=…&co=…&desc=… 로 넘어올 수 있음) */
+function interviewSheet(pre = {}) {
+  openSheet(`<h2>💼 영어 면접 연습</h2><p class="small muted" style="margin:2px 0 8px">공고 정보를 넣으면 AI가 면접관이 되어 질문해요. 경험 질문(Tell me about a time…)·NZ 직장 문화 질문도 섞어요.</p>
+    <label class="small">직무<input class="text" id="ivTitle" value="${esc(pre.title || "")}" placeholder="예: Mechanical Engineer"></label>
+    <label class="small">회사<input class="text" id="ivCo" value="${esc(pre.co || "")}" placeholder="예: Rocket Lab"></label>
+    <label class="small">공고 요점 (선택, 영어·한국어)<textarea class="text" id="ivDesc" rows="4" placeholder="주요 업무·자격 요건을 붙여 넣으세요">${esc(pre.desc || "")}</textarea></label>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="btn primary" id="ivStart">면접 시작</button><button class="btn" id="ivCancel">닫기</button></div>`);
+  $("#ivCancel").onclick = closeSheet;
+  $("#ivStart").onclick = () => {
+    const t = $("#ivTitle").value.trim(), co = $("#ivCo").value.trim(), d = $("#ivDesc").value.trim().slice(0, 900);
+    if (!t) { toast("직무를 넣어 주세요"); return; }
+    closeSheet();
+    startRoleplay(null, `Job interview in Auckland for the role "${t}"${co ? ` at ${co}` : ""}. B is the hiring manager: ask one question at a time — background, a behavioural question (STAR), technical fit, working in NZ teams, visa/right to work, and salary expectations — and react naturally to the answers.${d ? ` Key points from the job ad: ${d}` : ""}`);
+  };
+}
+// ── 오늘의 기사 표현: 데일리 브리프 영어 원문 제목 5개 (AI 없음) ──
+async function renderNewsExpr() {
+  const box = $("#newsExpr"); if (!box) return;
+  let d = null;
+  try { const r = await fetch("https://dkwo284-max.github.io/News_Summary/data/latest.json", { cache: "no-store" }); d = r.ok ? await r.json() : null; } catch {}
+  const items = Object.entries(d?.sections || {}).filter(([k]) => !k.startsWith("kr_")).flatMap(([, s]) => s.items || [])
+    .filter((it) => it.original_title && /^[\x00-\x7F‘’“”–—ā-ūĀ-Ū]+$/.test(it.original_title) && it.original_title.split(" ").length >= 5)
+    .sort((a, b) => (b.importance || 0) - (a.importance || 0)).slice(0, 5);
+  if (!items.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<div class="row spread"><h3>📰 오늘의 기사 표현 5</h3><span class="small muted">데일리 브리프 원문</span></div>
+    <p class="small muted" style="margin:4px 0 8px">NZ 기사 원문 제목이에요. 소리 내 읽고, 써 보고 싶은 건 복습에 넣으세요.</p>
+    ${items.map((it, i) => `<div class="nx"><b lang="en">${esc(it.original_title)}</b><span class="small muted">${esc(it.title_ko || "")}</span>
+      <div class="row" style="gap:6px"><button class="btn sm" data-nxsay="${i}">🔊 듣기</button>${inReview(it.original_title) ? `<span class="small muted">복습에 있음 ✓</span>` : `<button class="btn sm primary" data-nxadd="${i}">복습에 추가</button>`}</div></div>`).join("")}`;
+  box.querySelectorAll("[data-nxsay]").forEach((b) => (b.onclick = () => { try { const u = new SpeechSynthesisUtterance(items[+b.dataset.nxsay].original_title); u.lang = "en-NZ"; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }));
+  box.querySelectorAll("[data-nxadd]").forEach((b) => (b.onclick = () => {
+    const it = items[+b.dataset.nxadd];
+    if (addManualReview({ en: it.original_title, ko: it.title_ko || "" }) === true) { const w = S.wrong.find((x) => x.en === it.original_title); if (w) { w.src = "오늘의 기사"; save(); } toast("복습에 넣었어요"); }
+    renderNewsExpr();
+  }));
+}
+
 // 오늘의 콘텐츠
 const allScenarios = () => [...SCENARIOS, ...S.scenarios.filter((s) => !s.del)];
 function todayScenario() {
@@ -1956,12 +2006,16 @@ function renderHome(v) {
     ${emptyKeys.length ? `<div class="card soon-card"><h3>📈 연습하면 여기에 쌓여요</h3><div class="chips" style="margin-top:6px">${emptyKeys.map((k) => `<span class="chip ghost">${EMPTY_NAME[k]}</span>`).join("")}</div>
       <p class="small muted" style="margin:6px 0 0">스피킹·영작·독백을 하면 진행 그래프, 복습 정답률, 자주 틀리는 유형이 하나씩 열려요.</p></div>` : ""}
     <div class="card" id="calCard"></div>
+    <div class="card" id="lifeCard"></div>
+    <div class="card" id="newsExpr"></div>
     <div class="card">
       <h3>이 말, 영어로 뭐라고 하지?</h3>
       <p class="small muted" style="margin:4px 0 8px">한국어를 쓰면 원어민 말투로 바꿔 드려요.</p>
       <div class="row"><input class="text" id="qConv" placeholder="예: 우리 애가 오늘 좀 피곤해 보여요"><button class="btn primary" id="qConvGo">변환</button></div>
     </div>`;
   renderCalendar();
+  renderLifeCard();
+  renderNewsExpr();
   v.querySelectorAll("[data-go]").forEach((t) => (t.onclick = () => go(t.dataset.go)));
   { const nx = nextGo && v.querySelector(`.task[data-go="${nextGo}"]`); if (nx) { nx.classList.add("next"); nx.querySelector(".t b").insertAdjacentHTML("beforeend", ' <span class="nexttag">다음</span>'); } }
   v.querySelectorAll("[data-weak]").forEach((b) => (b.onclick = () => weakPractice(b.dataset.weak)));
@@ -2551,6 +2605,13 @@ $("#loginForm").onsubmit = (e) => {
   if (!/^[A-Za-z0-9가-힣_-]{4,24}$/.test(c)) { toast("코드는 4~24자 (영문·숫자·한글·-_)"); return; }
   login(c);
 };
+// 채용 레이더 '영어 면접 연습'(?interview=직무&co=회사&desc=요점): 로그인 뒤 면접 연습 창을 채워 열기
+(() => {
+  const q = new URLSearchParams(location.search), t = (q.get("interview") || "").trim();
+  if (!t) return;
+  try { sessionStorage.setItem("et:pendingInterview", JSON.stringify({ title: t.slice(0, 80), co: (q.get("co") || "").slice(0, 80), desc: (q.get("desc") || "").slice(0, 900) })); } catch {}
+  history.replaceState(null, "", location.pathname);
+})();
 // 데일리 브리프 '영어로 익히기'에서 보낸 문장(?add=…&from=news&ko=…): 로그인 뒤 복습 '직접 추가'에 채워 바로 검토
 (() => {
   const q = new URLSearchParams(location.search), add = (q.get("add") || "").trim();

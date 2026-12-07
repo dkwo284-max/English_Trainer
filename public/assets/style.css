@@ -410,3 +410,8 @@ html, body { overflow-x: hidden; }
 .cal-mo b { font-size: 12px; } .cal-mo small { font-size: 10px; color: var(--muted); }
 .cal-mo.on { border-color: var(--accent); background: var(--accent-soft); }
 .up { color: var(--good); } .down { color: var(--bad); }
+/* 오늘의 기사 표현 */
+.nx { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.nx:first-of-type { border-top: 0; }
+#lifeCard .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#lifeCard .chip { min-height: 36px; }

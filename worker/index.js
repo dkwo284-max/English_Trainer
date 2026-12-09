@@ -96,7 +96,18 @@ async function handleSummary(request, env) {
 }
 
 // ── 다른 개인 앱(같은 github.io 주소)의 진도 동기화: 같은 학습 코드로 기기 간 이어하기. 앱별 키 a:<app>:<코드 해시>, 200KB 이하 ──
-const APPSTATE_APPS = new Set(["nzdrive"]);
+const APPSTATE_APPS = new Set(["nzdrive", "fxradar"]);
+// 송금 기록(fxradar)은 코드가 짧을 수 있어 추측 시도를 막음: 같은 IP 에서 1시간에 60회까지 (KV 카운터, 대략값)
+const APPSTATE_LIMIT = { fxradar: 60 };
+async function appRateLimited(app, request, env) {
+  const max = APPSTATE_LIMIT[app]; if (!max) return false;
+  const ip = request.headers.get("cf-connecting-ip") || "na";
+  const k = `rl:${app}:${ip}:${Math.floor(Date.now() / 3600e3)}`;
+  const n = +(await env.STORE.get(k)) || 0;
+  if (n >= max) return true;
+  await env.STORE.put(k, String(n + 1), { expirationTtl: 3700 });
+  return false;
+}
 async function handleAppState(request, env) {
   const origin = request.headers.get("origin") || "";
   const cors = origin === HUB_ORIGIN ? { "access-control-allow-origin": HUB_ORIGIN, "access-control-allow-headers": "x-code, content-type", "access-control-allow-methods": "GET, PUT", "vary": "origin" } : {};
@@ -105,6 +116,7 @@ async function handleAppState(request, env) {
   const app = new URL(request.url).searchParams.get("app") || "";
   if (!APPSTATE_APPS.has(app)) return out({ error: "app" }, 400);
   if (!env.STORE) return out({ error: "kv" }, 500);
+  if (await appRateLimited(app, request, env)) return out({ error: "잠시 뒤 다시 시도해 주세요" }, 429);
   const code = await readCode(request);
   if (!code) return out({ error: "코드는 4~24자(영문·숫자·한글·-_)" }, 400);
   const key = `a:${app}:` + (await codeKey(code, env));

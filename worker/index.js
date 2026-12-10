@@ -96,9 +96,10 @@ async function handleSummary(request, env) {
 }
 
 // ── 다른 개인 앱(같은 github.io 주소)의 진도 동기화: 같은 학습 코드로 기기 간 이어하기. 앱별 키 a:<app>:<코드 해시>, 200KB 이하 ──
-const APPSTATE_APPS = new Set(["nzdrive", "fxradar"]);
-// 송금 기록(fxradar)은 코드가 짧을 수 있어 추측 시도를 막음: 같은 IP 에서 1시간에 60회까지 (KV 카운터, 대략값)
-const APPSTATE_LIMIT = { fxradar: 60 };
+const APPSTATE_APPS = new Set(["nzdrive", "fxradar", "dailybrief"]);
+// 송금 기록(fxradar)·데일리 브리프 저장 기사(dailybrief, 숫자 4자리 코드)는 코드가 짧아 추측 시도를 막음:
+// 같은 IP 에서 1시간에 fxradar 60회 / dailybrief 120회까지 (저장 1번 = 읽기+쓰기 2회, KV 카운터, 대략값)
+const APPSTATE_LIMIT = { fxradar: 60, dailybrief: 120 };
 async function appRateLimited(app, request, env) {
   const max = APPSTATE_LIMIT[app]; if (!max) return false;
   const ip = request.headers.get("cf-connecting-ip") || "na";

@@ -188,6 +188,23 @@ html, body { overflow-x: hidden; }
 .wk-r { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
 .wk-bar { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 4px; overflow: hidden; }
 .wk-bar i { display: block; height: 100%; background: var(--accent); }
+.wt { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wt-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) 62px; align-items: end; gap: 8px; height: 30px; margin-top: 6px; }
+.wt-row.wt-all { height: 36px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.wt-n { font-size: 12px; font-weight: 700; align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wt-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; align-items: end; height: 100%; }
+.wt-b { display: block; width: 100%; max-width: 22px; justify-self: center; background: var(--accent); opacity: .55; border-radius: 3px 3px 1px 1px; min-height: 2px; }
+.wt-b.wt-cur { opacity: 1; }
+.wt-b.wt-na { height: 100%; background: transparent; border: 1px dashed var(--line); opacity: 1; }
+.wt-v { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; align-self: center; line-height: 1.15; }
+.wt-v b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.wt-d { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.wt-d.wt-good { color: var(--good); }
+.wt-d.wt-bad { color: var(--bad); }
+.wt-row.wt-axis { height: auto; margin-top: 3px; }
+.wt-axis em { display: flex; justify-content: center; font-style: normal; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.wt-axis em:first-child { justify-content: flex-start; }
+.wt-axis em:last-child { justify-content: flex-end; }
 .hm { display: block; aspect-ratio: 1; min-width: 8px; border-radius: 3px; background: var(--surface-2); }
 .row .hm { width: 12px; aspect-ratio: 1; }
 .hm.l1 { background: color-mix(in srgb, var(--accent) 30%, var(--surface-2)); } .hm.l2 { background: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); }

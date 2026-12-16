@@ -1658,7 +1658,50 @@ function weaknessHtml() {
   if (!top.length) return `<p class="small muted" style="margin:6px 0 0">영작·복습에서 AI 교정을 받으면 자주 틀리는 유형(관사·시제·전치사 등)을 모아서 보여 드려요.</p>`;
   const mx = top[0][1];
   return top.map(([t, n], i) => `<div class="wk"><span class="wk-r">${i + 1}</span><div style="flex:1"><div class="row spread"><b>${esc(t)}</b><span class="small muted">${n}회</span></div><div class="wk-bar"><i style="width:${(n / mx) * 100}%"></i></div></div><button class="btn sm" data-weak="${esc(t)}">연습 5문장</button></div>`).join("")
-    + `<p class="small muted" style="margin:6px 0 0">최근 30일 교정에서 가장 자주 나온 유형 TOP ${top.length}. 연습은 그 유형으로 틀렸던 문장 중에서 골라요.</p>`;
+    + `<p class="small muted" style="margin:6px 0 0">최근 30일 교정에서 가장 자주 나온 유형 TOP ${top.length}. 연습은 그 유형으로 틀렸던 문장 중에서 골라요.</p>`
+    + weakTrendHtml(top.map(([t]) => t));
+}
+// 약점 주간 추이: 최근 8주(월요일 시작) 동안 AI가 확인한 10문장당 교정 건수 — 전체 + TOP 유형
+// 분모 = AI가 확인하는 연습(영작·복습·약점·동사·루틴 영작 문장 수 + 역할극 1회 = 6문장, daySent와 같은 기준)
+const CHECK_KINDS = ["write", "review", "weak", "drill", "routine_w"];
+const checkedSent = (x = {}) => CHECK_KINDS.reduce((a, k) => a + (x[k] || 0), 0) + (x.roleplay || 0) * 6;
+const WT_MIN = 5;   // 한 주에 확인한 문장이 이보다 적으면 비율을 내지 않음(몇 문장으로 비율이 크게 흔들리지 않게)
+function weakTrendHtml(types) {
+  const t0 = today(), mon0 = weekStart(), first = Object.keys(S.history).filter(isActiveDay).sort()[0] || t0;
+  // 교정 기록은 최근 300건만 보관 → 가장 오래된 기록이 든 주와 그 이전 주는 셀 수 없음
+  const cut = S.errors.length >= 300 ? S.errors[S.errors.length - 1].d || "" : "";
+  const weeks = [...Array(8)].map((_, k) => addDays(mon0, (k - 7) * 7)).filter((m) => addDays(m, 6) >= first).map((m) => {
+    const end = addDays(m, 6), days = [...Array(7)].map((_, k) => addDays(m, k)).filter((d) => d <= t0);
+    const n = days.reduce((a, d) => a + checkedSent(S.history[d]), 0), cnt = {};
+    let all = 0;
+    for (const e of S.errors) if ((e.d || "") >= m && (e.d || "") <= end) { cnt[e.t] = (cnt[e.t] || 0) + 1; all++; }
+    const ok = n >= WT_MIN && !(cut && m <= cut);
+    return { m, end: end < t0 ? end : t0, n, cnt, all, ok, why: cut && m <= cut ? "기록 보관 한도(300건) 이전" : n < WT_MIN ? `확인한 문장 ${n}개(5개 미만)` : "" };
+  });
+  if (weeks.filter((w) => w.ok).length < 2) return "";
+  const rate = (w, t) => (w.ok ? ((t ? w.cnt[t] || 0 : w.all) * 10) / w.n : null);
+  const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+  const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  const typeMax = Math.max(0.1, ...types.flatMap((t) => weeks.map((w) => rate(w, t) || 0)));
+  const allMax = Math.max(0.1, ...weeks.map((w) => rate(w, "") || 0));
+  const row = (t, label, mx) => {
+    const rs = weeks.map((w) => rate(w, t)), got = rs.filter((r) => r != null);
+    const last = got[got.length - 1], firstR = got[0], d = last - firstR;
+    const cells = weeks.map((w, i) => {
+      const r = rs[i], cur = w.m === mon0 ? " wt-cur" : "";
+      if (r == null) return `<i class="wt-b wt-na${cur}" title="${md(w.m)}~${md(w.end)} · ${w.why}"></i>`;
+      const k = t ? w.cnt[t] || 0 : w.all;
+      return `<i class="wt-b${cur}" style="height:${Math.max(6, (r / mx) * 100)}%" title="${md(w.m)}~${md(w.end)} · ${esc(label)} ${k}건 / 확인 ${w.n}문장 → 10문장당 ${f1(r)}"></i>`;
+    }).join("");
+    const chg = Math.abs(d) < 0.05 ? `<small class="wt-d">변화 없음</small>` : `<small class="wt-d ${d < 0 ? "wt-good" : "wt-bad"}">${d < 0 ? "▼" : "▲"} ${f1(Math.abs(d))}</small>`;
+    return `<div class="wt-row${t ? "" : " wt-all"}" role="img" aria-label="${esc(label)} 10문장당 교정 건수 주별: ${weeks.map((w, i) => `${md(w.m)} ${rs[i] == null ? "없음" : f1(rs[i])}`).join(", ")}">
+      <span class="wt-n">${esc(label)}</span><span class="wt-bars">${cells}</span><span class="wt-v"><b>${f1(last)}</b>${chg}</span></div>`;
+  };
+  const firstOk = weeks.find((w) => w.ok);
+  return `<div class="wt"><div class="row spread"><b class="small">주간 추이 · 10문장당 교정 건수</b><span class="small muted">낮을수록 좋아요</span></div>
+    ${row("", "전체", allMax)}${types.map((t) => row(t, t, typeMax)).join("")}
+    <div class="wt-row wt-axis" aria-hidden="true"><span class="wt-n"></span><span class="wt-bars">${weeks.map((w, i) => `<em>${i === 0 ? md(w.m) : w.m === mon0 ? "이번 주" : ""}</em>`).join("")}</span><span class="wt-v"></span></div>
+    <p class="small muted" style="margin:4px 0 0">막대 = 그 주(월~일) AI가 확인한 10문장당 교정 건수(한 문장에 유형이 여럿이면 각각 셈). 오른쪽 = 마지막 주 값, ▼▲ = ${md(firstOk.m)} 주 대비.${weeks.some((w) => !w.ok) ? " 점선 칸 = 확인한 문장이 5개 미만이거나 기록이 없는 주." : ""}</p></div>`;
 }
 function speakStatsHtml() {
   const recs = Object.values(S.speak);

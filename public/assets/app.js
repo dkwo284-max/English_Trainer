@@ -23,7 +23,10 @@ function toast(msg, ms = 2200) {
 // ── 상태 & 동기화 ───────────────────────────────────────
 let CODE = "";
 let S = null;
-const blank = () => ({ v: 1, rev: 0, created: today(), saved: [], scenarios: [], wrong: [], words: [], history: {}, done: {}, expr: {}, speak: {}, train: {}, errors: [], monos: [], monoLog: [], monoWeak: {}, settings: { accent: "en-US", rate: 0.95, showKo: true } });
+const blank = () => ({ v: 1, rev: 0, created: today(), saved: [], scenarios: [], wrong: [], words: [], history: {}, done: {}, expr: {}, speak: {}, train: {}, errors: [], monos: [], monoLog: [], monoWeak: {}, game: {}, settings: { accent: "en-US", rate: 0.95, showKo: true } });
+/** 장면 게임 기록(별·스티커·돌발 상황·퀘스트·친밀도·경험치). 두 기기 기록은 큰 값끼리 합침 */
+const fixGame = (g) => { g = g && typeof g === "object" && !Array.isArray(g) ? g : {}; for (const k of ["stars", "stk", "ev", "f", "d", "q", "xp", "c"]) if (!g[k] || typeof g[k] !== "object" || Array.isArray(g[k])) g[k] = {}; return g; };
+const mergeGame = (a, b) => { const out = { ...b }; for (const [k, v] of Object.entries(a || {})) { const c = out[k]; out[k] = v && typeof v === "object" ? mergeGame(v, c && typeof c === "object" ? c : {}) : typeof v === "number" ? Math.max(v, +c || 0) : c && c < v ? c : v; } return out; };
 
 function fix(s) {
   const b = blank();
@@ -33,6 +36,7 @@ function fix(s) {
   for (const k of ["expr", "speak", "train", "monoWeak"]) if (!s[k] || typeof s[k] !== "object" || Array.isArray(s[k])) s[k] = {};
   if (!s.cur || typeof s.cur !== "object") s.cur = {};
   s.cur = Object.assign({ items: {}, extra: {}, tests: [], lastTest: "" }, s.cur);
+  s.game = fixGame(s.game);
   return s;
 }
 
@@ -62,6 +66,7 @@ function mergeStates(a, b) {
     for (const [k, v] of Object.entries(h)) out.history[d][k] = Math.max(out.history[d][k] || 0, v);
   }
   for (const [k, v] of Object.entries(a.done || {})) out.done[k] = out.done[k] || v;
+  out.game = fixGame(mergeGame(a.game, out.game));
   out.settings = Object.assign({}, b.settings, a.settings);
   for (const [k, v] of Object.entries(a.expr || {})) out.expr[k] = Object.assign({}, v, out.expr[k] || {});
   if (a.cur) {
@@ -898,14 +903,14 @@ function startRoleplay(sc, custom) {
   const scenario = custom || `${sc.title}${sc.setting ? " — " + sc.setting : ""}`;
   const roles = custom ? "A = me (the learner, a Korean parent living in Auckland), B = the other person in this situation" : `A = ${sc.roles?.A || "me"}, B = ${sc.roles?.B || "the other person"}`;
   const rp = { scenario, roles, lines: [], turns: 0, done: false, busy: false, targets: curRoleTargets(), used: {} };
-  openSheet(`<h2>🎭 AI 역할극</h2><p class="small muted" style="margin:2px 0 8px">${esc(scenario)}<br>AI가 상대(B), 내가 A예요. 🎙를 누르고 말하면 받아 적어 대답해요. 막히면 🆘 모범답안을 보거나, ✍ 로 <b>한국어로 쓰면 영어로</b> 바꿔 줘요.</p>
+  openSheet(`<div class="rp-scene" id="rpScene" hidden></div><h2>🎭 AI 역할극</h2><p class="small muted" style="margin:2px 0 8px">${esc(scenario)}<br>AI가 상대(B), 내가 A예요. 🎙를 누르고 말하면 받아 적어 대답해요. 막히면 🆘 모범답안을 보거나, ✍ 로 <b>한국어로 쓰면 영어로</b> 바꿔 줘요.</p>
     ${rp.targets.length ? `<div class="rp-targets" id="rpTargets"></div>` : ""}
     <div id="rpLog" class="rplog"></div>
     <div id="rpOut" class="small muted" style="min-height:22px;margin:6px 0"></div>
     <div class="row" style="gap:6px"><button class="btn primary big" id="rpMic" style="flex:1">🎙 말하기</button><button class="btn" id="rpType" aria-label="글로 쓰기 (한국어도 가능)">✍ 글로</button><button class="btn" id="rpEnd">끝내기</button></div>
     <div id="rpTypeBox" hidden style="margin-top:6px"><div class="row" style="gap:6px"><input class="text" id="rpIn" placeholder="영어로, 또는 한국어로 쓰세요" style="flex:1"><button class="btn primary" id="rpSend">보내기</button></div>
       <div class="small muted" id="rpKoHint" style="margin-top:4px">🇰🇷 영어가 안 나오면 <b>한국어로 쓰세요</b>. 지금 상황에 맞는 영어로 바꿔 주고, 복습 문장에도 자동으로 저장해요.</div></div>`);
-  const log = $("#rpLog"), out = $("#rpOut");
+  const log = $("#rpLog"), out = $("#rpOut"), scn = game((g) => g.rpScene($("#rpScene"), sc, custom));
   const hist = () => rp.lines.map((l) => `${l.sp}: ${l.en}`).join("\n");
   // 🎯 커리큘럼 목표 표현: 상대 AI 가 자연스럽게 쓸 기회를 만들고, 내가 쓰면 ✓ (내 힘으로 쓴 훈련 표현은 복습 통과로)
   const drawTargets = () => { const el = $("#rpTargets"); if (!el) return;
@@ -975,6 +980,7 @@ function startRoleplay(sc, custom) {
               if (w) { if (added === true) w.src = "역할극"; w.mine = w.mine || mine; save(); }
               line.saved = true;
             }
+            scn?.mood(ok ? "joy" : "puzzled");
             save(); draw();
           })
           .catch((e) => { line.fixErr = e.message || "AI 오류"; draw(); });
@@ -989,7 +995,11 @@ function startRoleplay(sc, custom) {
       rp.lines.push({ sp: "B", en: r.reply, ko: r.ko, hint: r.hint, model: String(r.model || "").trim(), modelKo: r.modelKo || "" });
       rp.done = !!r.done || rp.turns >= RP_MAX_TURNS;
       draw(); out.textContent = "";
+      if (r.mood) scn?.mood(r.mood);
+      if (rp.done) scn?.bye();
+      scn?.talk(r.reply);
       await speak(r.reply, S.settings.accent === "en-US" ? "en-GB" : undefined);
+      scn?.talk("");
       if (rp.done) finish();
     } catch (e) { out.textContent = e.message; if (mine) { rp.lines.pop(); rp.turns--; draw(); } }
     finally { rp.busy = false; if ($("#rpMic")) $("#rpMic").disabled = rp.done; }
@@ -1406,7 +1416,10 @@ function render() {
   if (TAB !== "mono") stopMono();
   ({ home: renderHome, speak: renderSpeak, mono: renderMono, write: renderWrite, train: renderTrain, vault: renderVault })[TAB]($("#view"));
   curAfterRender(TAB, $("#view"));
+  if (TAB === "home") game((g) => g.home($("#view")));
 }
+/** 장면 게임(game.js)은 덤이라, 못 불러오거나 오류가 나도 나머지 화면은 그대로 돌아가게 감싼다 */
+function game(fn) { if (!window.ETGame) return null; try { return fn(window.ETGame); } catch (e) { console.error("장면 게임", e); return null; } }
 $("#tabbar").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.tab); };
 $("#toolsBtn").onclick = () => openTools();
 $("#codeChip").onclick = () => {
@@ -1497,13 +1510,13 @@ function weeklyGoals() {
   return cnt;
 }
 // ── 학습 달력: 해당 월의 실제 달력(월~일) + 월간 성과 ──
-const SENT_KINDS = ["speak", "write", "drill", "review", "shadow", "dictation", "weak", "cur"];
+const SENT_KINDS = ["speak", "write", "drill", "review", "shadow", "dictation", "weak", "cur", "scene"];
 /** 하루 연습 문장 수: 문장 단위 연습 + 독백·역할극은 1회를 6문장으로 */
 const daySent = (x = {}) => SENT_KINDS.reduce((a, k) => a + (x[k] || 0), 0) + (x.mono || 0) * 6 + (x.roleplay || 0) * 6;
 /** 오늘의 할 일 4가지(스피킹 12·독백 1·영작 10·동사/5형식 10) 중 끝낸 개수 */
 const dayGoalN = (x = {}) => [(x.speak || 0) >= 12, (x.mono || 0) >= 1, (x.write || 0) >= 10, (x.drill || 0) >= 10].filter(Boolean).length;
 const isActiveDay = (d) => Object.values(S.history[d] || {}).some((v) => v > 0);
-const ACT_LABEL = [["speak", "스피킹"], ["cur", "커리큘럼"], ["write", "영작"], ["drill", "동사·5형식"], ["review", "복습"], ["shadow", "따라 말하기"], ["dictation", "받아쓰기"], ["weak", "약점 연습"], ["mono", "독백"], ["roleplay", "역할극"]];
+const ACT_LABEL = [["speak", "스피킹"], ["cur", "커리큘럼"], ["write", "영작"], ["drill", "동사·5형식"], ["review", "복습"], ["shadow", "따라 말하기"], ["dictation", "받아쓰기"], ["weak", "약점 연습"], ["scene", "장면 다시 플레이"], ["mono", "독백"], ["roleplay", "역할극"]];
 const WD_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const wdOf = (d) => new Date(d + "T12:00:00Z").getUTCDay();
 const monthDays = (m) => { const [y, mo] = m.split("-").map(Number), n = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return [...Array(n)].map((_, i) => `${m}-${String(i + 1).padStart(2, "0")}`); };
@@ -2178,6 +2191,7 @@ function renderSpeak(v) {
     if (S.done[doneKey]) { toast("오늘 이미 기록했어요. 한 번 더 들어도 좋아요!"); return; }
     S.done[doneKey] = 1; S.done["speak:done:" + sc.id] = today(); log("speak", 12); toast("스피킹 12문장 완료! 🔥"); renderSpeak(v);
   };
+  game((g) => g.speakView(v, sc));
 }
 
 // ── 받아쓰기 · 3단 루틴 (듣고 쓰기 → 따라 말하기 → 영작) ─────────
@@ -2324,7 +2338,7 @@ function newScenarioSheet() {
       const x = await ai("dialogue", { scenario, level: lv });
       const lines = (x.lines || []).filter((l) => l.en).slice(0, 12).map((l, i) => ({ sp: l.sp === "B" ? "B" : l.sp === "A" ? "A" : i % 2 ? "B" : "A", en: l.en, ko: l.ko || "", key: l.key || "", keyKo: l.keyKo || "", tip: l.tip || "" }));
       if (lines.length < 6) throw new Error("대화가 너무 짧게 나왔어요. 다시 시도해 주세요");
-      const sc = { id: "c-" + uid(), custom: true, title: x.title || scenario.slice(0, 30), setting: x.setting || scenario, roles: x.roles || { A: "나", B: "상대" }, lines, prompt: scenario, at: new Date().toISOString() };
+      const sc = { id: "c-" + uid(), custom: true, title: x.title || scenario.slice(0, 30), setting: x.setting || scenario, roles: x.roles || { A: "나", B: "상대" }, lines, prompt: scenario, place: /^[a-z]{3,14}$/.test(x.place || "") ? x.place : "", at: new Date().toISOString() };
       S.scenarios.unshift(sc); S.done["pick:" + today()] = sc.id; save();
       closeSheet(); go("speak"); toast("내 시나리오에 저장했어요");
     } catch (e) { $("#scnOut").innerHTML = `<div class="card empty">${esc(e.message)}</div>`; $("#scnGo").disabled = false; }
@@ -2639,6 +2653,9 @@ function renderVault(v) {
     body.querySelectorAll("[data-delword]").forEach((b) => (b.onclick = () => { S.words = S.words.filter((w) => w.id !== b.dataset.delword); save(); renderVault(v); }));
   }
 }
+
+// ── 장면 게임(game.js)에 넘겨주는 것: 상태는 동기화 때 통째로 바뀌므로 항상 S 를 다시 읽게 한다 ──
+game((g) => g.init({ get S() { return S; }, save, log, today, addDays, norm, esc, toast, speak, streak, daySent, dueCount: () => dueItems().length, addWrong, shadowResult, exprMark, recordSpeak, hearSentence, hearHtml, wordDiff, hintText, tappable, todayScenario, openSheet, closeSheet, startRoleplay, newScenarioSheet, curSession, go, render }));
 
 // ── 시작 ────────────────────────────────────────────────
 window.addEventListener("hashchange", () => S && go(location.hash.slice(1)));

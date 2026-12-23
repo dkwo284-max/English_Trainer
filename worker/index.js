@@ -165,7 +165,8 @@ const TASKS = {
   dialogue: ({ scenario, level }) => `Create a 12-line spoken dialogue for this situation: "${scenario}".
 Speakers alternate A, B, A, B ... (A has 6 lines, B has 6 lines). A is the learner's role (a Korean parent/resident in Auckland) unless the situation says otherwise.
 Level: ${level || "intermediate"}. Each line 6-18 words, natural tiki-taka with reactions, small talk, a light NZ touch.
-JSON: {"title":"short Korean title","setting":"one-line Korean description","roles":{"A":"Korean role name","B":"Korean role name"},
+"place": the ONE id where this scene is set (used to draw the background): cafe, clinic (GP/hospital/dentist), pharmacy, checkout (any shop), bank (bank/post office/council), salon, garage (car/WoF), library, pool (sports/swimming), daycare, gate (school gate, other parents), classroom (teacher), schooloffice, lounge (home viewing, agent visiting), bathroom (phone call about a home repair), homecall (any other phone call), street (neighbour outside), backyard (BBQ/party/visit), kitchen (work kitchen small talk), meeting (work meeting/interview).
+JSON: {"title":"short Korean title","setting":"one-line Korean description","place":"cafe","roles":{"A":"Korean role name","B":"Korean role name"},
 "lines":[{"sp":"A","en":"...","ko":"natural Korean translation","key":"the most useful phrase copied exactly from en","keyKo":"Korean meaning/usage of the key phrase","tip":"optional short Korean note on culture or nuance, or empty"}]}`,
 
   naturalize: ({ text }) => `The learner wrote this (Korean or awkward English): "${text}".
@@ -182,7 +183,8 @@ ${targets ? `Practice targets (everyday expressions the learner is studying): ${
 ${history ? "Conversation so far:\n" + history + "\n" : "The conversation has not started: B speaks first.\n"}${mine ? 'The learner (A) just said (speech-to-text, may lack punctuation): "' + mine + '"\n' : ""}
 Rules: B's reply is ONE natural spoken turn (1-2 short sentences, 6-25 words) that reacts to what A said and moves the situation forward, light Kiwi flavour, ends with something A can answer. If the situation has naturally finished (about 6-8 exchanges), wrap up politely and set "done": true.
 "model": ONE model answer the learner (A) could say right after B's reply: natural spoken English, easy words, 5-16 words, a real answer that moves the situation forward (not a question back unless natural), in the learner's role. "modelKo": its natural Korean meaning (구어 해요체). If "done" is true, set both to "".
-JSON: {"reply":"B's next line","ko":"natural Korean meaning of reply","hint":"a short English phrase A could start their answer with","model":"A's model answer","modelKo":"Korean meaning of the model answer","done":false}`,
+"mood": B's face while saying the reply — one of "happy", "joy", "puzzled", "wow".
+JSON: {"reply":"B's next line","ko":"natural Korean meaning of reply","mood":"happy","hint":"a short English phrase A could start their answer with","model":"A's model answer","modelKo":"Korean meaning of the model answer","done":false}`,
 
   rp_check: ({ scenario, history, mine }) => `You are a strict but kind English teacher checking ONE spoken line from a Korean adult learner living in Auckland. Situation: "${scenario}".
 ${history ? "Conversation so far:\n" + history + "\n" : ""}The learner said (typed or speech-to-text): "${mine}"

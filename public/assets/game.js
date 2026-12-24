@@ -39,12 +39,12 @@ const AUTO = [
   [/\b(\d{1,2})(?::(\d\d))?\s?(?:am|pm|o'clock)\b/i, (m) => `clock:${m[1]}:${m[2] || "00"}`], [/\b(coffee|flat white|latte|cappuccino|long black)\b/i, "cup"], [/\b(cuppa|cup of tea)\b/i, "mug"],
   [/\b(rain\w*|pouring|bucketing|umbrella)\b/i, "raincloud"], [/\b(sunny|sunshine|nice day|lovely day)\b/i, "sun"], [/\b(freezing|chilly)\b/i, "thermo:5°"], [/\b(fever|temperature)\b/i, "thermo:38°"], [/\bcough\w*\b/i, "cough"],
   [/\b(barbecue|bbq|barbie|sausages?|snags?)\b/i, "snag"], [/\b(rugby|all blacks|game|match|ball)\b/i, "ball"], [/\b(birthday|cake|party)\b/i, "cake"], [/\bkeys?\b/i, "key"],
-  [/\b(parcel|package|courier|deliver\w*)\b/i, "parcel"], [/\b(email|letter|post|mail)\b/i, "mail"], [/\b(text|message)\b/i, "phone:text"], [/\b(app)\b/i, "phone:app"], [/\b(call|ring|phone)\b/i, "phone:ring"],
+  [/\bcourier\b/i, "van"], [/\b(parcel|package|deliver\w*)\b/i, "parcel"], [/\b(letterbox|mailbox)\b/i, "letterbox"], [/\b(email|letter|post|mail)\b/i, "mail"], [/\b(text|message)\b/i, "phone:text"], [/\b(app)\b/i, "phone:app"], [/\b(call|ring|phone)\b/i, "phone:ring"],
   [/\b(eftpos|debit|credit|card)\b/i, "card"], [/\b(cash|money|bucks|dollars)\b/i, "cash"], [/\b(fee|charge|cost|price|quote)\b/i, "fee:$ ?"], [/\b(form|sign|application)\b/i, "form"], [/\bpassport\b/i, "passport"], [/\bvisa\b/i, "doc:VISA"],
   [/\b(bill|invoice|receipt)\b/i, "doc:BILL"], [/\b(contract|agreement|lease|tenancy)\b/i, "doc:TENANCY"], [/\b(dogs?|cats?|puppy|pets?)\b/i, "pets"], [/\b(garden\w*|plants?|flowers?|lawn)\b/i, "garden"], [/\b(boat|sailing|fishing)\b/i, "boat"], [/\b(beach|bach)\b/i, "bach"],
   [/\b(swim\w*|pool|togs)\b/i, "goggles"], [/\b(books|library|reading)\b/i, "book"], [/\b(laptop|computer|slides|presentation|document|files?)\b/i, "laptop"], [/\b(meeting|appointment|reschedule|schedule|booking)\b/i, "cal:?"],
-  [/\b(dinner|lunch|food|eat\w*|meal|hungry)\b/i, "dinner"], [/\b(drink|water|juice)\b/i, "drink"], [/\b(shopping|groceries)\b/i, "shopping"], [/\bbags?\b/i, "bag"], [/\b(trip|travel\w*|flight|holiday|moving)\b/i, "suitcase"],
-  [/\b(tap|leak\w*|drip\w*)\b/i, "tap"], [/\b(fix\w*|repair\w*|plumber|broken)\b/i, "wrench"], [/\b(car|tyres?|warrant|wof|brakes?)\b/i, "wof"], [/\b(kids?|children|friends?|playdate)\b/i, "friends"], [/\b(school|uniform)\b/i, "uniform"],
+  [/\bsunscreen\b/i, "sunscreen"], [/\bwatermelon\b/i, "melon"], [/\bsalad\b/i, "salad"], [/\bsteaks?\b/i, "steak"], [/\b(dinner|lunch|food|eat\w*|meal|hungry)\b/i, "dinner"], [/\b(drink|water|juice)\b/i, "drink"], [/\b(shopping|groceries)\b/i, "shopping"], [/\bbags?\b/i, "bag"], [/\b(trip|travel\w*|flight|holiday|moving)\b/i, "suitcase"],
+  [/\b(tap|leak\w*|drip\w*)\b/i, "tap"], [/\b(fix\w*|repair\w*|plumber|broken)\b/i, "wrench"], [/\b(warrant|wof)\b/i, "wof"], [/\btyres?\b/i, "tyre"], [/\bbrakes?\b/i, "brakes"], [/\bcar\b/i, "car"], [/\b(kids?|children|friends?|playdate)\b/i, "friends"], [/\b(school|uniform)\b/i, "uniform"],
   [/\b(sick|unwell)\b/i, "tissue"], [/\b(medicine|prescription|pills?)\b/i, "syrup"], [/\b(home|house|flat|fence)\b/i, "home"], [/\b(awesome|perfect|brilliant|fantastic|amazing)\b/i, "sparkle"], [/\b(thank\w*|cheers|love|lovely)\b/i, "heart"], [/\b(sure|sorted|no worries|no problem)\b/i, "tick"],
 ];
 function autoBeat(en) {
@@ -79,10 +79,11 @@ const SFX = {
   coin: () => { note(988, 0, .08, { w: "square", v: .03 }); note(1319, .07, .3, { w: "square", v: .03 }); }, rumble: () => [0, .2, .4, .6, .8].forEach((t) => note(58 + rnd(16), t, .26, { w: "sawtooth", v: .09 })),
   bell: () => { note(1568, 0, .5, { v: .06 }); note(1245, .15, .65, { v: .05 }); }, ring: () => [0, .55].forEach((t) => times(7, (i) => note(i % 2 ? 480 : 640, t + i * .05, .05, { v: .05 }))),
   beep: () => note(1180, 0, .1, { w: "square", v: .035 }), school: () => [784, 659, 523, 392].forEach((f, i) => note(f, i * .2, .34, { v: .07 })), bird: () => [0, .15, .55, .68].forEach((t) => note(2300, t, .09, { to: 3100, v: .03 })),
+  clank: () => [[1980, 0], [1480, .13], [1980, .3]].forEach(([f, t]) => { note(f, t, .1, { w: "triangle", v: .045 }); note(f * 1.51, t, .06, { v: .025 }); }), splash: () => [0, .1, .19].forEach((t, i) => note(420 + i * 160, t, .13, { to: 1100 + i * 300, v: .05 })),
 };
 const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 /** 장소에 들어설 때 나는 소리 */
-const ENTER = { cafe: "bell", pharmacy: "bell", salon: "bell", bank: "bell", lounge: "bell", library: "bell", clinic: "beep", checkout: "beep", kitchen: "beep", meeting: "beep", bathroom: "ring", homecall: "ring", classroom: "school", schooloffice: "school", daycare: "school", gate: "bird", street: "bird", backyard: "bird" };
+const ENTER = { cafe: "bell", pharmacy: "bell", salon: "bell", bank: "bell", lounge: "bell", library: "bell", clinic: "beep", checkout: "beep", kitchen: "beep", meeting: "beep", bathroom: "ring", homecall: "ring", classroom: "school", schooloffice: "school", daycare: "school", gate: "bird", street: "bird", backyard: "bird", garage: "clank", pool: "splash" };
 function rainSound(on) {
   if (rainSrc) { try { rainSrc.stop(); } catch {} rainSrc = null; }
   const c = on && audio(); if (!c) return;
@@ -202,26 +203,28 @@ function home(v) {
   const spotOf = (id) => { const m = SC[id], k = m ? m.spot : "hall", [x, y, , py] = T.spots[k]; return { x: x + ((m && m.dx) || 0), y, py }; };
   const pin = (id, p, nm, stars) => { const s = spotOf(id), on = id === sel || (id === "hall" && !SC[sel]), t = id === td.id || (id === "hall" && !SC[td.id]);
     return `<button class="tg-pin ${on ? "sel" : ""} ${t ? "today" : ""}" data-pin="${id}" style="left:${(s.x / W) * 100}%;top:${(s.py / H) * 100}%" aria-label="${esc(nm)}${stars == null ? "" : `, 별 ${stars}개`}${t ? ", 오늘의 장소" : ""}"><span class="ic">${T.propIcon(p).replace('class="propicon"', 'class="propicon still"')}</span>${t ? '<span class="td">오늘</span>' : ""}<span class="nm">${esc(nm)}</span>${stars == null ? "" : `<span class="st">${starTxt(stars)}</span>`}</button>`; };
+  const unseen = es.filter((s) => !g.stars[s.id]).sort((a, b) => spotOf(a.id).x - spotOf(b.id).x);
   const el = document.createElement("section"); el.className = "tg" + (A.S.settings.mapFold ? " fold" : ""); el.setAttribute("aria-label", "동네 지도 게임");
   el.innerHTML = `<div class="tg-hud"><span class="tg-face">${T.meHead()}</span><div class="tg-lv"><b>Lv.${L.l} ${esc(L.t)}</b><div class="tg-xp"><i style="width:${L.pct}%"></i></div><small>다음 레벨까지 ${L.left} XP</small></div>
       <button class="tg-hb" data-book aria-label="스티커북 열기"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="4" width="22" height="24" rx="4" fill="#e2574c"/><rect x="5" y="4" width="6" height="24" rx="3" fill="#b23f36"/><path d="m19 10 1.8 3.7 4 .6-2.9 2.8.7 4L19 19.2l-3.6 1.9.7-4-2.9-2.8 4-.6z" fill="#ffd84a"/></svg>${es.filter((s) => g.stars[s.id]).length + BADGES.filter((b) => g.stk[b.id]).length}/${es.length + BADGES.length}</button></div>
-    <div class="tg-map"><div class="tg-scroll" tabindex="0" role="region" aria-label="동네 지도(옆으로 밀어 보기)"><div class="tg-world">${townHtml()}${es.map((s) => pin(s.id, SC[s.id].st, SC[s.id].short, g.stars[s.id] || 0)).join("")}${pin("hall", "stickynote:내/상황", "내 상황", null)}<div class="tg-ava">${T.avatar()}</div></div></div>
-      <button class="tg-nav l" data-nav="-1" aria-label="왼쪽으로">‹</button><button class="tg-nav r" data-nav="1" aria-label="오른쪽으로">›</button></div>
+    <div class="tg-map"><div class="tg-scroll" tabindex="0" role="region" aria-label="동네 지도(옆으로 밀어 보기)"><div class="tg-world" style="--w:${W};--h:${H}">${townHtml()}${es.map((s) => pin(s.id, SC[s.id].st, SC[s.id].short, g.stars[s.id] || 0)).join("")}${pin("hall", "stickynote:내/상황", "내 상황", null)}<div class="tg-ava">${T.avatar()}</div></div></div>
+      <button class="tg-nav l" data-nav="-1" aria-label="왼쪽으로">‹</button><button class="tg-nav r" data-nav="1" aria-label="오른쪽으로">›</button>${unseen.length && unseen.length < es.length ? `<button class="tg-new" data-unseen>안 가 본 곳 ${unseen.length} ›</button>` : ""}</div>
     <div class="tg-place">${placeHtml(td)}</div><div class="tg-qs">${questHtml()}</div><button class="tg-fold" data-fold>${A.S.settings.mapFold ? "동네 지도 펼치기 ⌄" : "지도 접기 ⌃"}</button>`;
   v.prepend(el);
   const box = $(".tg-scroll", el), ava = $(".tg-ava", el), place = $(".tg-place", el), mh = () => box.clientHeight || 300;
   const put = (id) => { const s = spotOf(id); ava.style.left = (s.x / W) * 100 + "%"; ava.style.top = ((s.y + (s.y < 300 ? 13 : 8)) / H) * 100 + "%"; };
-  const look = (id, smooth) => { const left = (spotOf(id).x / H) * mh() - box.clientWidth / 2; box.scrollTo({ left, behavior: smooth ? "smooth" : "auto" }); };
+  const look = (id, smooth) => { const left = (spotOf(id).x / H) * mh() - box.clientWidth / 2; box.scrollTo({ left, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" }); };
   const nav = () => { const m = box.scrollWidth - box.clientWidth; $('[data-nav="-1"]', el).disabled = box.scrollLeft < 8; $('[data-nav="1"]', el).disabled = box.scrollLeft > m - 8; };
   put(sel); look(sel); nav(); box.onscroll = nav;
   const redraw = () => { place.innerHTML = placeHtml(td); };
+  const choose = (id) => {
+    const cs = customs(); sel = id === "hall" ? (cs[0] ? cs[0].id : "hall") : id; selStage = 0; SFX.tap(); $$(".tg-pin", el).forEach((x) => x.classList.toggle("sel", x.dataset.pin === id));
+    ava.classList.add("walk"); clearTimeout(ava._t); ava._t = setTimeout(() => ava.classList.remove("walk"), 900); put(sel); look(sel, true); redraw();
+  };
   el.onclick = (e) => {
     const b = e.target.closest("button"); if (!b || !el.contains(b)) return; const d = b.dataset;
-    if (d.pin) {
-      const cs = customs(); sel = d.pin === "hall" ? (cs[0] ? cs[0].id : "hall") : d.pin; selStage = 0; SFX.tap();
-      $$(".tg-pin", el).forEach((x) => x.classList.toggle("sel", x === b));
-      ava.classList.add("walk"); clearTimeout(ava._t); ava._t = setTimeout(() => ava.classList.remove("walk"), 900); put(sel); look(sel, true); redraw();
-    } else if (d.mine) { sel = d.mine; selStage = 0; redraw(); } else if ("new" in d) A.newScenarioSheet();
+    if (d.pin) choose(d.pin); else if ("unseen" in d) { const x = spotOf(sel).x; choose((unseen.find((s) => spotOf(s.id).x > x) || unseen[0]).id); }
+    else if (d.mine) { sel = d.mine; selStage = 0; redraw(); } else if ("new" in d) A.newScenarioSheet();
     else if (d.st) { selStage = +d.st; redraw(); } else if ("start" in d) { const sc = findSc(sel); if (sc) play(sc, selStage); }
     else if (d.nav) box.scrollBy({ left: +d.nav * box.clientWidth * .7, behavior: "smooth" }); else if ("book" in d) book();
     else if ("fold" in d) { A.S.settings.mapFold = !A.S.settings.mapFold; A.save(); el.classList.toggle("fold", A.S.settings.mapFold); b.textContent = A.S.settings.mapFold ? "동네 지도 펼치기 ⌄" : "지도 접기 ⌃"; if (!A.S.settings.mapFold) { look(sel); nav(); } }

@@ -1442,12 +1442,12 @@ $("#codeChip").onclick = () => {
 };
 
 // ── 생활 상황 역할극 팩 · 영어 면접 연습 ──
-const LIFE_PACK = ["gp-visit", "pharmacy", "bank-account", "rental-viewing", "property-repair", "school-enrol", "parent-teacher", "daycare-pickup"];
+const LIFE_PACK = ["gp-visit", "pharmacy", "bank-account", "rental-viewing", "property-repair", "garage-wof", "courier-call", "school-enrol", "parent-teacher", "daycare-pickup", "library-visit"];
 function renderLifeCard() {
   const box = $("#lifeCard"); if (!box) return;
   const list = LIFE_PACK.map((id) => SCENARIOS.find((s) => s.id === id)).filter(Boolean);
   box.innerHTML = `<div class="row spread"><h3>🎭 생활 상황 역할극</h3><span class="small muted">AI가 상대역</span></div>
-    <p class="small muted" style="margin:4px 0 8px">병원·약국·은행·렌트·학교에서 실제로 오가는 대화를 AI 상대와 말로 연습해요. 대본은 '스피킹'에서 먼저 볼 수 있어요.</p>
+    <p class="small muted" style="margin:4px 0 8px">병원·은행·렌트·정비소·택배·학교에서 실제로 오가는 대화를 AI 상대와 말로 연습해요. 대본은 '스피킹'에서 먼저 볼 수 있어요.</p>
     <div class="chips">${list.map((s) => `<button class="chip" data-life="${esc(s.id)}">${esc(s.title.split(" — ")[0])}</button>`).join("")}<button class="chip" id="ivGo">💼 영어 면접 연습</button></div>`;
   box.querySelectorAll("[data-life]").forEach((b) => (b.onclick = () => startRoleplay(SCENARIOS.find((s) => s.id === b.dataset.life))));
   $("#ivGo").onclick = () => interviewSheet();

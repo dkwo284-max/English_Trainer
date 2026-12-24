@@ -47,7 +47,7 @@
 .cl1 { animation: sc-cloud 34s ease-in-out infinite alternate; }
 .cl2 { animation: sc-cloud 48s ease-in-out infinite alternate-reverse; }
 .ferry { animation: sc-ferry 46s ease-in-out infinite alternate; }
-.bus { animation: sc-bus 30s linear infinite; }
+.bus { animation: sc-bus 44s linear infinite; }
 @keyframes sc-rain { to { transform: translateY(var(--h)); } }
 @keyframes sc-steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-9px); } }
 @keyframes sc-pulse { 50% { opacity: .3; } }
@@ -59,7 +59,7 @@
 @keyframes sc-flame { to { transform: scaleY(1.25); } }
 @keyframes sc-cloud { to { translate: 60px 0; } }
 @keyframes sc-ferry { to { transform: translateX(420px); } }
-@keyframes sc-bus { from { transform: translateX(-90px); } to { transform: translateX(1960px); } }
+@keyframes sc-bus { from { transform: translateX(-90px); } to { transform: translateX(var(--tw)); } }
 .scn-svg.still *, .propicon.still * { animation: none !important; }
 
 /* ── 장면 게임 화면 ──────────────────────────────────── */
@@ -251,7 +251,7 @@ html.gm-on, html.gm-on body { overflow: hidden; }
 .tg-hb { flex: none; display: grid; justify-items: center; gap: 0; min-width: 58px; min-height: 48px; padding: 3px 6px; border: 0; border-radius: 13px; background: var(--surface-2); font-size: 12px; font-weight: 700; cursor: pointer; } .tg-hb svg { width: 27px; height: 27px; }
 .tg-map { position: relative; }
 .tg-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; } .tg-scroll::-webkit-scrollbar { display: none; }
-.tg-world { --mh: clamp(254px, 38vh, 318px); position: relative; height: var(--mh); width: calc(var(--mh) * 1840 / 420); }
+.tg-world { --mh: clamp(254px, 38vh, 318px); position: relative; height: var(--mh); width: calc(var(--mh) * var(--w) / var(--h)); }
 .town-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tg-pin { position: absolute; transform: translate(-50%, -100%); display: grid; justify-items: center; border: 0; background: none; padding: 0; cursor: pointer; z-index: 2; }
 .tg-pin .ic { position: relative; width: 46px; height: 46px; border-radius: 50%; background: #fdf3d9; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(10, 25, 30, .3); padding: 3px; transition: transform .2s, border-color .2s; }
@@ -264,6 +264,7 @@ html.gm-on, html.gm-on body { overflow: hidden; }
 .tg-ava { position: absolute; z-index: 3; width: calc(var(--mh) * .105); height: calc(var(--mh) * .198); transform: translate(-50%, -97%); transition: left .9s ease-in-out, top .9s ease-in-out; pointer-events: none; } .tg-ava.walk .ava { animation: tg-walk .2s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 .tg-nav { position: absolute; z-index: 5; bottom: 7px; width: 52px; height: 40px; border: 0; border-radius: 14px; background: rgba(21, 32, 29, .55); color: #fff; font-size: 22px; cursor: pointer; } .tg-nav.l { left: 8px; } .tg-nav.r { right: 8px; } .tg-nav[disabled] { display: none; }
 @media (pointer: coarse) { .tg-nav { display: none; } }
+.tg-new { position: absolute; z-index: 5; left: 50%; bottom: 4px; transform: translateX(-50%); min-height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: rgba(21, 32, 29, .84); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; } .tg-new::before { content: ""; position: absolute; inset: -6px -8px; }
 .tg-place { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 4px 12px; padding: 12px; }
 .tg-thumb { grid-row: span 2; border: 0; padding: 0; width: 116px; height: 116px; border-radius: 16px; overflow: hidden; background: #cfe3ea; cursor: pointer; }
 .tg-pi h3 { font-size: 17px; } .tg-pi p { margin: 2px 0 0; font-size: 14px; color: var(--muted); line-height: 1.45; } .tg-pi .tag { vertical-align: 2px; }

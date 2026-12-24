@@ -135,7 +135,7 @@ function rec() {   // 오늘 게임 기록(3주 지난 날은 지움)
 }
 const dayNo = () => Math.floor(Date.parse(day() + "T12:00:00Z") / 864e5);
 const LEARNQ = [
-  { id: "shadow", t: "소리 내어 3문장", n: 3, v: (h) => h.shadow, go: "speak", p: "phone:ring" }, { id: "write", t: "영작 5문장", n: 5, v: (h) => h.write, go: "write", p: "laptop" }, { id: "cur", t: "커리큘럼 5개", n: 5, v: (h) => h.cur, go: "cur", p: "book:✓" },
+  { id: "shadow", t: "소리 내어 3문장", n: 3, v: (h) => h.shadow, go: "speak", p: "phone:ring" }, { id: "write", t: "영작 5문장", n: 5, v: (h) => h.write, go: "write", p: "laptop" }, { id: "cur", t: "오늘 수업 5개", n: 5, v: (h) => h.cur, go: "cur", p: "book:✓" },
   { id: "review", t: "복습 5문장", n: 5, v: (h) => h.review, go: "vault", p: "stickynote:다시/한번", ok: (h) => A.dueCount() + (h.review || 0) >= 5 }, { id: "mono", t: "독백 1개", n: 1, v: (h) => h.mono, go: "mono", p: "bedtime" }, { id: "dict", t: "받아쓰기 3문장", n: 3, v: (h) => h.dictation, go: "speak", p: "form:WRITE" },
 ];
 const GAMEQ = [

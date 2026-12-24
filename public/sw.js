@@ -2,8 +2,8 @@
  * - 앱 화면·스크립트·데이터는 먼저 네트워크(최신 배포)를 쓰고, 4초 안에 안 오거나 오프라인이면 저장해 둔 것으로 연다.
  * - /api/* (학습 이력 동기화·AI·받아쓰기)는 캐시하지 않는다. 오프라인일 때는 앱이 기기에 저장해 두었다가 연결되면 올린다.
  */
-const CACHE = "et-v2";
-const CORE = ["/", "/index.html", "/assets/app.js", "/assets/style.css", "/assets/scene.js", "/assets/game.js", "/assets/game.css", "/data/scenes.js", "/data/scenarios.js", "/data/drills.js", "/data/tenses.js", "/data/monologues.js", "/data/curriculum.js",
+const CACHE = "et-v3";
+const CORE = ["/", "/index.html", "/assets/app.js", "/assets/style.css", "/assets/scene.js", "/assets/game.js", "/assets/game.css", "/assets/school.js", "/assets/school.css", "/data/scenes.js", "/data/school.js", "/data/scenarios.js", "/data/drills.js", "/data/tenses.js", "/data/monologues.js", "/data/curriculum.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

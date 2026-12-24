@@ -1,0 +1,339 @@
+/* 🏫 원어민 학교 — 초등 1학년부터 대학 4학년까지 16단계
+ *  자료 data/school.js(SCHOOL), 저장·음성·복습 엔진은 app.js(A). 진도는 커리큘럼과 같은 S.cur.items 에 id(학년+단원+번호, 예: e1a-01)로 저장
+ *  S.school { cur 지금 학년, at 바꾼 때, placed 배치 결과, ex[학년]·dip[학교] = { b 최고 점수, n 횟수, p 통과한 날 }, talk[학년] 대화 문제 점수 }
+ *  '내 말' = 다른 날 두 번 이어서 바로 말한 표현(o ≥ 2). 학년 마스터 = 학년말 시험 통과 + '내 말' 36개 이상
+ *  게임처럼 덤이라, 이 파일이 없거나 오류가 나도 학습 화면은 그대로 떠야 함(app.js 의 school() 이 감쌈) */
+window.ETSchool = (() => {
+"use strict";
+if (!window.SCHOOL?.length) return null;   // 학년 자료를 못 받았으면 학교를 열지 않음(예전 '오늘 수업' 카드로)
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const D = window.SCHOOL, SCHS = ["e", "m", "h", "c"], NEED = 36, EXAM = [20, 17], GRAD = [30, 27], GAPS = [1, 3, 7, 14, 30];
+const SCH = { e: { t: "초등학교", s: "초등", d: "필요한 말부터 겪은 일 이야기까지", a: "만 6~12살" }, m: { t: "중학교", s: "중등", d: "또래 수다, 감정, 내 입장", a: "만 12~15살" }, h: { t: "고등학교", s: "고등", d: "의견 조절, 관계와 돈, 큰 결정", a: "만 15~18살" }, c: { t: "대학교", s: "대학", d: "토론, 분석, 회의, 세련된 말", a: "만 18살부터" } };
+const F = { 3: ["아주 자주", "원어민 대화 100만 단어에 20번 이상"], 2: ["자주", "100만 단어에 5~20번"], 1: ["가끔", "100만 단어에 5번 미만"] };
+let A = null, V = { g: "", run: null, open: {} };   // V: 화면 상태(보는 학년, 진행 중인 수업·시험)
+const esc = (s) => A.esc(s), ST = () => A.S.school, itemSt = (x) => A.S.cur.items[x.id];
+const rnd = (n) => Math.floor(Math.random() * n), shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const gname = (g) => `${SCH[g.sch].s} ${g.g}학년`;
+/** 또래 나이와 뉴질랜드 학년(만 5살에 Year 1). 생일에 따라 한 학년쯤 다를 수 있음 */
+const peer = (g) => { const i = D.indexOf(g); return i < 12 ? `또래는 만 ${i + 6}~${i + 7}살, 뉴질랜드 Year ${i + 2}쯤` : `또래는 만 ${i + 6}~${i + 7}살, 대학생`; };
+
+// ── 표현 목록 (gd: 학년. app.js 에서 x.g 는 '문법 문장'이라는 표시라 쓰지 않음) ──
+const items = D.flatMap((g, gi) => g.units.flatMap((u, un) => u.items.map(([e, k, x, xk, n, f], i) => ({
+  id: `${g.id}${"abcd"[un]}-${String(i + 1).padStart(2, "0")}`, sch: true, gd: g, gi, un, i, unit: { t: `${gname(g)} · ${u.t}` }, e, k, x: x.replace(/[[\]]/g, ""), raw: x, key: x.slice(x.indexOf("[") + 1, x.indexOf("]")), xk, n, f }))));
+const BY = Object.fromEntries(D.map((g) => [g.id, items.filter((x) => x.gd === g)]));
+const grade = (id) => D.find((g) => g.id === id);
+const cur = () => grade(ST().cur) || grade(ST().placed?.g) || D[0];   // 고른 학년 → 배치 결과 → 초등 1학년
+const isMine = (c) => !!c && (c.o || 0) >= 2;
+/** 학년 진도: own 내 말, seen 한 번이라도 배운 것 */
+function stat(g) {
+  let own = 0, seen = 0; for (const x of BY[g.id]) { const c = itemSt(x); if (!c) continue; seen++; if (isMine(c)) own++; }
+  const ex = ST().ex[g.id] || {}, pass = !!ex.p; return { own, seen, n: BY[g.id].length, ex, pass, master: pass && own >= NEED };
+}
+/** 복습 간격(app.js curMark 가 부름). 처음 바로 말함 → 3일 뒤 한 번 더 → 통과. 한 번이라도 틀렸으면 1·3·7·14·30일 */
+function mark(c, ok, taught) {
+  const d = A.today();
+  if (taught && (ok || !c.st)) { if (!c.st) { c.st = "train"; c.box = 0; c.o = 0; c.due = A.addDays(d, 1); if (!ok) c.w = 1; } return; }   // 수업에서 방금 배운 것: 내일부터 진짜로 물어봄
+  if (!ok) { c.st = "train"; c.box = 0; c.o = 0; c.od = ""; c.w = 1; c.due = A.addDays(d, 1); return; }
+  if (c.od === d) return;   // 같은 날 또 맞힌 것은 한 번으로 침
+  c.o = Math.min(9, (c.o || 0) + 1); c.od = d;
+  if (!c.st) { c.st = "train"; c.box = 1; c.due = A.addDays(d, GAPS[1]); }
+  else if (c.st === "train") {
+    if (c.o >= 2 && !c.w) { c.st = "pass"; c.due = ""; return; }
+    c.box = (c.box || 0) + 1; if (c.box >= GAPS.length) { c.st = "learned"; c.due = ""; } else c.due = A.addDays(d, GAPS[c.box]);
+  }
+}
+/** 배우는 순서: 지금 학년부터 끝까지, 그다음 건너뛴 앞 학년 */
+const ring = () => { const i = D.indexOf(cur()); return [...D.slice(i), ...D.slice(0, i)]; };
+/** 새로 배울 표현 n개. 또래 표현 3 : 생활 표현 2 로 섞고, 한 단원 안에서는 자주 쓰는 것부터 */
+function next(n, life) {
+  const P = ring().flatMap((g) => [...BY[g.id]].sort((a, b) => a.un - b.un || b.f - a.f || a.i - b.i)).filter((x) => !itemSt(x)), by = {};
+  for (const x of life) (by[x.unit.id] = by[x.unit.id] || []).push(x);
+  const L = ring().flatMap((g) => g.life.flatMap((u) => by[u] || [])).filter((x) => !itemSt(x)), out = [];
+  for (let i = 0; out.length < n && (P.length || L.length); i++) { const a = i % 5 % 2 === 0 ? P : L, x = (a.length ? a : a === P ? L : P).shift(); if (x) out.push(x); }
+  return out;
+}
+const gramOrder = () => ring().flatMap((g) => g.gr), gramGrade = (key) => { const g = D.find((y) => y.gr.includes(key)); return g ? gname(g) : ""; };
+
+// ── 채점: 빈칸 부분을 맞혔고 문장도 대체로 맞으면 통과. 줄임말·미국 영국 철자·발음이 같은 말은 같은 것으로 봄 ──────
+const SAME = [[/\bgonna\b/g, "going to"], [/\bwanna\b/g, "want to"], [/\bgotta\b/g, "got to"], [/\bkinda\b/g, "kind of"], [/\bsorta\b/g, "sort of"], [/\blemme\b/g, "let me"], [/\bcannot\b/g, "can not"], [/\bcan't\b/g, "can not"], [/\bwon't\b/g, "will not"], [/n't\b/g, " not"], [/\bi'm\b/g, "i am"], [/\blet's\b/g, "let us"],
+  [/\b(it|that|what|he|she|there|here|who|where|how|when|everything|something|nothing|one)'s\b/g, "$1 is"], [/'re\b/g, " are"], [/'ve\b/g, " have"], [/'ll\b/g, " will"], [/'d\b/g, " would"], [/\bokay\b/g, "ok"], [/\bmom\b/g, "mum"], [/\balright\b/g, "all right"], [/(^| )'?(cause|cos|coz)\b/g, " because"]];
+const HOMO = Object.fromEntries([["to", "too", "two"], ["for", "four"], ["by", "buy", "bye"], ["there", "their"], ["here", "hear"], ["no", "know"], ["right", "write"], ["one", "won"], ["its", "it"], ["hole", "whole"], ["wait", "weight"], ["brake", "break"], ["way", "weigh"], ["our", "are"], ["then", "than"], ["your", "you"]].flatMap((g) => g.map((w) => [w, g[0]])));
+const toks = (s) => A.toks(SAME.reduce((t, [a, b]) => t.replace(a, b), A.norm(s)));
+const eq = (a, b) => A.editOk(a, b) || (HOMO[a] || a) === (HOMO[b] || b);
+/** 목표 단어(ref)마다 들린 말(hyp)에 순서대로 있었는지 */
+function align(ref, hyp) {
+  const R = ref.length, H = hyp.length, m = Array.from({ length: R + 1 }, () => new Array(H + 1).fill(0)), ok = new Array(R).fill(false);
+  for (let i = 1; i <= R; i++) for (let j = 1; j <= H; j++) m[i][j] = eq(ref[i - 1], hyp[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
+  for (let i = R, j = H; i && j;) { if (eq(ref[i - 1], hyp[j - 1]) && m[i][j] === m[i - 1][j - 1] + 1) { ok[i - 1] = true; i--; j--; } else if (m[i - 1][j] >= m[i][j - 1]) i--; else j--; }
+  return { ok, n: m[R][H] };
+}
+function judge(x, text) {
+  const a = x.raw.indexOf("["), b = x.raw.indexOf("]") - 1, ref = [], words = []; let at = 0;
+  for (const w of x.x.split(/(\s+)/)) { if (/\S/.test(w)) { const wi = words.length, k = at < b && at + w.length > a; words.push(w); for (const t of toks(w)) ref.push({ wi, k, t }); } at += w.length; }
+  const hyp = toks(text), { ok, n } = align(ref.map((r) => r.t), hyp), key = ref.filter((r) => r.k), hit = ref.filter((r, i) => r.k && ok[i]).length / (key.length || 1);
+  const only = align(key.map((r) => r.t), hyp), alone = hyp.length && only.n / Math.max(key.length, hyp.length) >= .8;   // 빈칸 부분만 말해도 맞은 것으로 봄
+  const score = Math.round((n / Math.max(ref.length, hyp.length, 1)) * 100);
+  return { ok: (hit >= .8 && score >= 60) || !!alone, score: alone ? 100 : score,
+    html: words.map((w, wi) => `<span class="${ref.every((r, i) => r.wi !== wi || ok[i]) ? "dw-ok" : "dw-miss"}">${esc(w)}</span>`).join(" "), text };
+}
+/** 빈칸이 뚫린 영어 문장 */
+const gapHtml = (x, fill) => { const [a, b] = x.raw.split(/\[[^\]]*\]/); return `${esc(a)}${fill ? `<mark class="key">${esc(fill)}</mark>` : `<span class="sc-gap" style="width:${Math.min(9, Math.max(3.2, x.key.length * .5)).toFixed(1)}em" role="img" aria-label="빈칸"></span>`}${esc(b)}`; };
+const freq = (x, long) => `<span class="sc-f f${x.f}" title="${F[x.f][1]}" aria-label="원어민이 ${F[x.f][0]} 쓰는 말"><i></i><i></i><i></i>${long ? ` ${F[x.f][0]}` : ""}</span>`;
+const nz = (x) => (/NZ|뉴질랜드/.test(x.n) ? '<span class="sc-nz">NZ</span>' : "");
+/** 오늘 수업(app.js curSession)에서 정답을 보여 줄 때 */
+const reveal = (x) => `<b>${esc(x.e)}</b> ${freq(x, 1)}${nz(x)}<div class="small muted">${esc(x.k)}</div><div class="en" style="margin-top:6px">${A.tappable(x.x, x.key)}</div><div class="ko">${esc(x.xk)}</div><div class="acts">${A.sayBtns(x.x)}</div>${x.n ? `<div class="small muted">💡 ${esc(x.n)}</div>` : ""}`;
+const ask = (x) => `<b>${esc(x.xk)}</b><div class="sc-line">${gapHtml(x)}</div><div class="small muted">빈칸 뜻: ${esc(x.k)}</div>`;
+
+// ── 문제 만들기 ─────────────────────────────────────────
+const tail = (s) => (/\?["”’]?$/.test(s) ? "?" : /!["”’]?$/.test(s) ? "!" : "."), kwords = (x) => x.k.replace(/\([^)]*\)/g, "").match(/[가-힣]{2,}/g) || [];
+const alike = (a, b) => kwords(a).some((w) => kwords(b).includes(w)) || a.xk === b.xk || a.key.toLowerCase() === b.key.toLowerCase();   // 뜻이 겹치는 표현은 헷갈리는 보기에서 뺌
+const atStart = (x) => { const p = x.raw.slice(0, x.raw.indexOf("[")).trim(); return !p || /[.!?“"]$/.test(p); }, solo = (x) => atStart(x) && /^[\s.!?”",]*$/.test(x.raw.slice(x.raw.indexOf("]") + 1));
+const form = (x) => (/ing\b/.test(x.key) ? "i" : /ed\b/.test(x.key) ? "d" : "b"), nw = (s) => s.split(/\s+/).length;
+const capFit = (y, x) => (atStart(x) ? y.key[0].toUpperCase() + y.key.slice(1) : /^(I\b|I['’]|[A-Z]{2})/.test(y.key) ? y.key : y.key[0].toLowerCase() + y.key.slice(1));
+const near = (pool, cost, n) => shuffle(pool.map((y) => [cost(y) + Math.random() * 2, y]).sort((a, b) => a[0] - b[0]).slice(0, Math.max(n + 3, 7))).slice(0, n).map((p) => p[1]);
+function choices(ty, x, n) {
+  const same = BY[x.gd.id].filter((y) => y !== x && !alike(x, y));
+  if (ty === "ear") return shuffle([{ h: x.xk, ok: 1 }, ...near(same, (y) => Math.abs(y.xk.length - x.xk.length) / 3 + (tail(y.x) !== tail(x.x) ? 5 : 0), n - 1).map((y) => ({ h: y.xk }))]);
+  const pool = same.filter((y) => y.un !== x.un), seen = new Set([capFit(x, x).toLowerCase()]);
+  const pick = near(pool, (y) => Math.abs(nw(y.key) - nw(x.key)) * 1.5 + (solo(y) !== solo(x) ? 6 : 0) + (atStart(y) !== atStart(x) ? 2 : 0) + (form(y) !== form(x) ? 2 : 0), n + 2).map((y) => capFit(y, x)).filter((k) => !seen.has(k.toLowerCase()) && seen.add(k.toLowerCase())).slice(0, n - 1);
+  return shuffle([{ h: capFit(x, x), ok: 1 }, ...pick.map((h) => ({ h }))]);
+}
+const mk = (ty, x, n = 4) => ({ ty, x, o: ty === "say" ? null : choices(ty, x, n) });
+const talkQs = (g) => g.talk.q.map(([q, ...o]) => ({ ty: "talk", g, q, o: shuffle(o.map((h, i) => ({ h, ok: !i }))) }));
+/** 네 단원에서 고르게 n개 */
+const spread = (xs, n) => { const by = [0, 1, 2, 3].map((u) => shuffle(xs.filter((x) => x.un === u))), out = []; for (let i = 0; out.length < n && by.some((b) => b.length); i++) { const b = by[i % 4]; if (b.length) out.push(b.pop()); } return out; };
+const examQs = (g) => { const xs = spread(BY[g.id], 18), t = (a, b, ty) => xs.slice(a, b).map((x) => mk(ty, x)); return [...t(0, 6, "ear"), ...talkQs(g), ...t(6, 12, "fill"), ...t(12, 18, "say")]; };
+function gradQs(s) {
+  const gs = D.filter((g) => g.sch === s), per = gs.map((g) => spread(BY[g.id], Math.ceil(GRAD[0] / gs.length))), xs = [];
+  for (let i = 0; xs.length < GRAD[0]; i++) { const p = per[i % gs.length]; if (p.length) xs.push(p.pop()); else if (per.every((q) => !q.length)) break; }
+  const n3 = Math.ceil(gs.length / 3) * 3, ty = (i) => ["ear", "fill", "say"][(i + Math.floor(i / n3)) % 3], qs = xs.map((x, i) => mk(ty(i), x));
+  return ["ear", "fill", "say"].flatMap((t) => qs.filter((q) => q.ty === t));
+}
+const placeQs = (g) => { const xs = spread(BY[g.id].filter((x) => x.f >= 2), 4); return [mk("ear", xs[0]), mk("fill", xs[1]), mk("say", xs[2]), mk("say", xs[3])]; };
+/** 단원 수업: 5개씩 듣기 → 빈칸 → 말하기 */
+const lessonQs = (xs) => [xs.slice(0, 5), xs.slice(5)].flatMap((h) => [...shuffle(h).map((x) => mk("ear", x, 3)), ...shuffle(h).map((x) => mk("fill", x, 3)), ...shuffle(h).map((x) => mk("say", x))]);
+
+// ── 소리 ────────────────────────────────────────────────
+const hasTts = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+let playNo = 0;
+const hush = () => { playNo++; if (hasTts()) speechSynthesis.cancel(); };
+const say = (t, lang, rate) => { hush(); if (hasTts()) A.speak(t, lang, rate); };
+/** 대화 차례로 읽기(A 미국·B 영국 발음). 끝 신호가 안 오는 기기가 있어 시간으로도 넘어감 */
+async function playTalk(t, on) {
+  hush(); const me = playNo;
+  for (let i = 0; i < t.lines.length; i++) { const [who, en] = t.lines[i]; if (me !== playNo) return; on && on(i); await Promise.race([A.speak(en, who === "A" ? "en-US" : "en-GB"), sleep(1800 + en.length * 130)]); await sleep(180); }
+  if (me === playNo) { on && on(-1); playNo++; }
+}
+
+// ── 그림·공통 조각 ──────────────────────────────────────
+const nzNow = () => { try { return window.ETGame?.nzTime?.() || "day"; } catch { return "day"; } };
+const banner = (s, time) => { try { return window.ETScene?.campus ? window.ETScene.campus(s, time || nzNow()) : ""; } catch { return ""; } };
+const bar = (s) => `<span class="sc-bar" role="img" aria-label="내 말 ${s.own}개, 배우는 중 ${s.seen - s.own}개, 남은 표현 ${s.n - s.seen}개"><i class="own" style="width:${(s.own / s.n) * 100}%"></i><i class="seen" style="width:${((s.seen - s.own) / s.n) * 100}%"></i></span>`;
+const legend = (s) => `<span class="sc-leg"><span class="own">내 말 <b>${s.own}</b></span><span class="seen">배우는 중 <b>${s.seen - s.own}</b></span><span class="new">남은 표현 <b>${s.n - s.seen}</b></span></span>`;
+const seal = (s) => `<svg class="sc-seal" viewBox="0 0 60 72" aria-hidden="true"><path d="M20 44 L12 70 L24 63 L32 72 L36 46 Z" fill="#c0392b"/><path d="M40 44 L48 70 L36 63 L28 72 L26 46 Z" fill="#a5281d"/><path d="M30 2 l6 5 8 -2 3 8 8 3 -2 8 5 6 -5 6 2 8 -8 3 -3 8 -8 -2 -6 5 -6 -5 -8 2 -3 -8 -8 -3 2 -8 -5 -6 5 -6 -2 -8 8 -3 3 -8 8 2 Z" fill="#e0a63c"/><circle cx="30" cy="30" r="17" fill="#fff6dc"/><text x="30" y="36" text-anchor="middle" font-size="17" font-weight="800" fill="#7a4a12">${s}</text></svg>`;
+const dot = (d) => d.slice(0, 10).replace(/-/g, ".");
+
+// ── 홈 카드 ─────────────────────────────────────────────
+function home(v) {
+  V.g = ""; const g = cur(), s = stat(g), t = A.todayLeft(), fresh = !ST().cur && !ST().placed, next1 = D[D.indexOf(g) + 1], goUp = s.pass && next1, ready = !s.pass && s.seen >= 30;
+  const old = $(".cur-card", v), card = document.createElement("section"); card.className = "card sc-card";
+  card.innerHTML = `<button class="sc-ban" data-sc="map" aria-label="학교 지도 열기">${banner(g.sch)}<span class="sc-tag">${fresh ? "원어민 학교" : gname(g)}</span></button><div class="sc-in">${fresh
+    ? `<h3>몇 학년부터 다닐까요?</h3><p class="small muted sc-p">원어민이 초등·중등·고등·대학 때 실제로 자주 쓰는 표현을 학년별로 익혀요. 배치 시험(최대 20문제)이 시작할 학년을 찾아 줘요.</p>
+      <div class="row sc-btns"><button class="btn primary big" data-sc="place">내 학년 찾기</button><button class="btn" data-sc="first">초등 1학년부터</button></div>${t.left ? `<button class="lnk small" data-sc="go">나중에 정하고 오늘 수업 하기 (${t.left}개)</button>` : ""}`
+    : `<h3>${esc(g.t)}</h3>${bar(s)}${legend(s)}
+      <p class="sc-today">${t.left ? `오늘 수업: 새 표현 <b>${t.doneNew}/${t.quota}</b>, 문법 <b>${t.doneGram}/${t.gramQuota}</b>${t.due + t.gDue ? `, 복습 <b>${t.due + t.gDue}</b>` : ""}` : `<b class="good">✓ 오늘 수업 끝</b> 새 표현 ${t.doneNew}개, 문법 ${t.doneGram}문장`}${t.backlog ? '<span class="bad small"> 복습이 많이 밀려 새 표현은 잠시 쉬어요</span>' : ""}</p>
+      ${goUp ? `<button class="btn primary big" data-sc="up">${gname(next1)}으로 올라가기</button><button class="btn big" data-sc="go">${t.left ? `오늘 수업 (${t.left}개)` : "10개 더 하기"}</button>`
+      : t.left ? `<button class="btn primary big" data-sc="go">${t.doneNew ? "오늘 수업 이어 하기" : "오늘 수업 시작하기"} (${t.left}개)</button>` : `<button class="btn big" data-sc="more">10개 더 하기</button>`}
+      <div class="row sc-btns"><button class="btn sm ${V.run ? "hot" : ""}" data-sc="map">${V.run ? "풀던 문제 이어 풀기" : "학교 지도"}</button><button class="btn sm" data-sc="grade">${gname(g)} 교실</button>${ready ? `<button class="btn sm hot" data-sc="exam">학년말 시험 보기</button>` : ""}${t.test ? `<button class="btn sm" data-sc="week">주간 테스트</button>` : ""}</div>`}</div>`;
+  if (old) old.remove();
+  v.prepend(card);
+  bind(card);
+}
+const toHash = (h) => { if (location.hash.slice(1) === h) A.go(h); else location.hash = h; };
+/** 버튼 한곳에서 처리 */
+function act(k, b) {
+  const g = V.g ? grade(V.g) : cur(), G = b.dataset.g ? grade(b.dataset.g) : g;
+  ({ map: () => toHash("school"), grade: () => toHash("school/" + G.id), home: () => toHash("home"), go: () => (A.todayLeft().left ? A.curSession() : A.more()), more: () => A.more(), week: () => A.curTest(),
+    place: () => startPlace(), first: () => enrol(D[0], "초등 1학년부터 시작해요"), up: () => { const n = D[D.indexOf(cur()) + 1]; if (n) enrol(n, `${gname(n)}이 됐어요`); }, enrol: () => enrol(G, `${gname(G)}으로 옮겼어요`),
+    exam: () => startExam(G), grad: () => startGrad(b.dataset.s), dip: () => showDip(b.dataset.s), lesson: () => startLesson(G, +b.dataset.u), talk: () => talkSheet(G), info: () => infoSheet(), resume: () => A.render(), life: () => A.curMap(), gram: () => A.gramOpen(b.dataset.key),
+    scene: () => { const sc = (window.SCENARIOS || []).find((x) => x.id === b.dataset.id); if (sc && window.ETGame) window.ETGame.play(sc); }, mono: () => A.openMono(b.dataset.id), ai: () => aiTalk(G) })[k]?.();
+}
+const bind = (el) => { el.onclick = (e) => { const b = e.target.closest("[data-sc]"); if (b && el.contains(b)) act(b.dataset.sc, b); }; };
+function enrol(g, msg) { ST().cur = g.id; ST().at = new Date().toISOString(); A.save(); if (msg) A.toast(msg); if (A.tab() === "school") toHash("school/" + g.id); else A.render(); scrollTo(0, 0); }
+
+// ── 학교 지도 ───────────────────────────────────────────
+function view(box, sub) {
+  const v = document.createElement("div"); v.className = "sc-root"; box.replaceChildren(v);
+  if (V.run) return drawRun(v);
+  V.g = grade(sub) ? sub : "";
+  v.innerHTML = V.g ? gradeHtml(grade(V.g)) : mapHtml(); bind(v);
+  $$("details[data-u]", v).forEach((d) => (d.ontoggle = () => { V.open[d.dataset.u] = d.open; }));
+}
+function mapHtml() {
+  const c = cur(), all = items.filter((x) => isMine(itemSt(x))).length, ms = D.filter((g) => stat(g).master).length, ps = D.filter((g) => stat(g).pass).length, dips = SCHS.filter((s) => ST().dip[s]?.p), pl = ST().placed, now = !!(ST().cur || pl);
+  const gbtn = (g) => { const s = stat(g), skip = pl && D.indexOf(g) < D.findIndex((y) => y.id === pl.g) && !s.seen && !s.pass, on = now && g === c;
+    return `<button class="sc-g ${on ? "on" : ""} ${s.master ? "master" : s.pass ? "pass" : skip ? "skip" : ""}" data-sc="grade" data-g="${g.id}"><span class="sc-ring" style="--a:${(s.own / s.n) * 100};--b:${(s.seen / s.n) * 100}"><b>${s.master ? "★" : g.g}</b></span><small>${on ? "지금" : s.master ? "마스터" : s.pass ? "시험 통과" : skip ? "건너뜀" : s.seen ? `${s.own}/${s.n}` : `${g.g}학년`}</small></button>`; };
+  return `<button class="lnk sc-back" data-sc="home">‹ 홈</button>
+    <div class="card sc-head"><h2>원어민 학교</h2><p class="small muted sc-p">또래 원어민이 실제로 자주 쓰는 표현 ${items.length}개를 16개 학년으로 나눴어요. 표현을 내 말로 만들고 학년말 시험을 통과하면 그 학년을 마스터해요.</p>
+      <div class="stats sc-stats"><div class="stat"><b>${all}<em>/${items.length}</em></b><span>내 말</span></div><div class="stat"><b>${ps}<em>/16</em></b><span>통과한 학년${ms ? ` (마스터 ${ms})` : ""}</span></div><div class="stat"><b>${dips.length}<em>/4</em></b><span>졸업장</span></div></div>
+      <div class="row sc-btns"><button class="btn ${now ? "" : "primary"}" data-sc="place">${pl ? "배치 시험 다시 보기" : "내 학년 찾기 (배치 시험)"}</button><button class="btn" data-sc="info">어떻게 나눴나요</button></div></div>
+    <div class="sc-four">${SCHS.map((s) => { const gs = D.filter((g) => g.sch === s), d = ST().dip[s] || {}; return `<section class="card sc-school"><div class="sc-ban">${banner(s)}<span class="sc-tag">${SCH[s].t}</span></div><div class="sc-in"><p class="small muted sc-p">${SCH[s].a}. ${SCH[s].d}</p><div class="sc-gs n${gs.length}">${gs.map(gbtn).join("")}</div>
+      ${d.p ? `<button class="sc-dip" data-sc="dip" data-s="${s}">${seal(SCH[s].s[0])}<span><b>${SCH[s].t} 졸업장</b><small>${dot(d.p)} · 졸업 시험 ${d.b}/${GRAD[0]}</small></span></button>` : `<button class="btn sm sc-grad" data-sc="grad" data-s="${s}">졸업 시험 (${GRAD[0]}문제, ${GRAD[1]}개 이상 통과)${d.n ? ` · 최고 ${d.b}` : ""}</button>`}</div></section>`; }).join("")}</div>
+    <div class="card"><h3>생활 표현 600개</h3><p class="small muted sc-p">어른의 생활에 필요한 표현(집안일, 병원, 회사 등) 24개 단원도 학년마다 나눠 함께 배워요. 하루 새 표현 10개 가운데 6개가 또래 표현, 4개가 생활 표현이에요.</p><button class="btn sm" data-sc="life">생활 단원과 문법 전체 보기</button></div>`;
+}
+function gradeHtml(g) {
+  const s = stat(g), on = ST().cur === g.id, nx = D[D.indexOf(g) + 1], ck = (ok) => `<span class="sc-ck ${ok ? "on" : ""}" aria-hidden="true">${ok ? "✓" : ""}</span>`, ic = (c) => (isMine(c) ? ["own", "✓", "내 말"] : c ? ["seen", "·", "배우는 중"] : ["new", "", "아직"]);
+  const lifeU = g.life.map((id) => { const i = (window.CURRICULUM || []).findIndex((u) => u.id === id), u = (window.CURRICULUM || [])[i]; return u && { i, u, n: u.items.filter((_, k) => A.S.cur.items[`${id}-${String(k + 1).padStart(2, "0")}`]).length }; }).filter(Boolean);
+  const scs = g.sc.map((id) => (window.SCENARIOS || []).find((x) => x.id === id)).filter(Boolean), mos = g.mo.map((id) => (window.MONOLOGUES || []).find((x) => x.id === id)).filter(Boolean);
+  return `<button class="lnk sc-back" data-sc="map">‹ 학교 지도</button>
+    <section class="card sc-card"><div class="sc-ban">${banner(g.sch)}<span class="sc-tag">${gname(g)}${s.master ? " ★ 마스터" : s.pass ? " · 시험 통과" : ""}</span></div><div class="sc-in"><h2>${esc(g.t)}</h2><p class="small muted sc-p">${peer(g)}</p>${bar(s)}${legend(s)}
+      ${s.pass && on && nx ? `<button class="btn primary big" data-sc="up">${gname(nx)}으로 올라가기</button>` : on ? `<button class="btn primary big" data-sc="go">오늘 수업 하기</button>` : `<button class="btn primary big" data-sc="enrol" data-g="${g.id}">이 학년부터 배우기</button>`}</div></section>
+    <div class="card"><h3>이 학년 마스터까지</h3>
+      <div class="sc-goal">${ck(s.own >= NEED)}<span><b>표현 ${NEED}개를 내 말로</b> <span class="small muted">지금 ${s.own}개. 다른 날 두 번 이어서 바로 말하면 내 말이 돼요.</span></span></div>
+      <div class="sc-goal">${ck(s.pass)}<span><b>학년말 시험 ${EXAM[1]}/${EXAM[0]} 이상</b> <span class="small muted">${s.ex.n ? `${s.ex.n}번 봤고 최고 ${s.ex.b}점.` : "듣기, 대화, 빈칸, 말하기."} 언제든 볼 수 있어요.</span></span></div>
+      <button class="btn ${!s.pass && s.seen >= 30 ? "primary" : ""}" data-sc="exam" data-g="${g.id}" style="margin-top:8px">학년말 시험 ${s.ex.n ? "다시 " : ""}보기</button></div>
+    <div class="card"><h3>마치면 이런 말을 할 수 있어요</h3>${g.units.map((u, ui) => { const xs = BY[g.id].filter((x) => x.un === ui), own = xs.filter((x) => isMine(itemSt(x))).length, seen = xs.filter((x) => itemSt(x)).length, key = g.id + "abcd"[ui];
+      return `<details class="sc-unit" data-u="${key}" ${V.open[key] ? "open" : ""}><summary><span class="sc-ut"><b>${esc(g.can[ui])}</b><small class="muted">${esc(u.t)} · 내 말 ${own}/${xs.length}</small>${bar({ own, seen, n: xs.length })}</span></summary>
+        <button class="btn sm primary" data-sc="lesson" data-g="${g.id}" data-u="${ui}">단원 수업 (듣기, 빈칸, 말하기)</button>
+        <ul>${xs.map((x) => { const [c, m, l] = ic(itemSt(x)); return `<li><span class="sc-ic ${c}" title="${l}" aria-label="${l}">${m}</span><span class="sc-it"><b>${esc(x.e)}</b> ${freq(x)}${nz(x)}<small>${esc(x.k)}</small></span><button class="act" data-say="${esc(x.x)}" aria-label="${esc(x.e)} 예문 듣기">🔊</button></li>`; }).join("")}</ul></details>`; }).join("")}
+      <p class="small muted sc-key">${freq({ f: 3 })} 아주 자주 ${freq({ f: 2 })} 자주 ${freq({ f: 1 })} 가끔 <button class="lnk small" data-sc="info">무슨 기준인가요?</button></p></div>
+    <div class="card"><h3>또래의 대화</h3><button class="sc-row" data-sc="talk" data-g="${g.id}"><span><b>${esc(g.talk.t)}</b><small>${esc(Object.values(g.talk.who).join(", "))} · 듣고 두 문제 풀기</small></span><em>${ST().talk[g.id] === undefined ? "듣기" : `${ST().talk[g.id]}/2`}</em></button>
+      <button class="sc-row" data-sc="ai" data-g="${g.id}"><span><b>AI 또래와 말하기</b><small>${esc(g.ai.split(". ")[0].replace(/\.$/, ""))}</small></span><em>시작</em></button></div>
+    <div class="card"><h3>같은 학년에 함께 배우는 것</h3>
+      ${lifeU.map(({ i, u, n }) => `<button class="sc-row" data-sc="life"><span><b>${esc(u.t)}</b><small>생활 단원 ${i + 1}</small></span><em>${n}/${u.items.length}</em></button>`).join("")}
+      ${scs.map((x) => { const st = A.S.game?.stars?.[x.id] || 0; return `<button class="sc-row" data-sc="scene" data-id="${esc(x.id)}"><span><b>${esc(x.title.split(" — ")[0])}</b><small>장면 게임</small></span><em>${st ? "★".repeat(st) : "플레이"}</em></button>`; }).join("")}
+      ${mos.map((m) => `<button class="sc-row" data-sc="mono" data-id="${esc(m.id)}"><span><b>${esc(m.title)}</b><small>독백 낭독</small></span><em>읽기</em></button>`).join("")}
+      ${g.gr.length ? `<div class="chips sc-gr"><span class="small muted">문법</span>${g.gr.map((k) => { const p = A.gramInfo(k); return p ? `<button class="chip ${p.seen === p.n ? "on" : ""}" data-sc="gram" data-key="${esc(k)}">${esc(p.name)} <small>${p.seen}/${p.n}</small></button>` : ""; }).join("")}</div>` : ""}</div>`;
+}
+
+// ── 수업·시험 진행 ───────────────────────────────────────
+function start(r) { V.run = { i: 0, res: [], ...r }; A.closeSheet(); if (A.tab() === "school") A.render(); else toHash("school"); scrollTo(0, 0); }
+const startLesson = (g, un) => start({ k: "lesson", g, un, title: `${gname(g)} · ${g.units[un].t}`, qs: lessonQs([...BY[g.id].filter((x) => x.un === un)].sort((a, b) => b.f - a.f || a.i - b.i)) });
+const startExam = (g) => start({ k: "exam", g, title: `${gname(g)} 학년말 시험`, qs: examQs(g) });
+const startGrad = (s) => start({ k: "grad", s, title: `${SCH[s].t} 졸업 시험`, qs: gradQs(s) });
+/** 배치 시험: 4문제씩(듣기 1·빈칸 1·말하기 2), 3개 이상 맞으면 위로·아니면 아래로 좁혀 감 */
+const startPlace = () => { const i = Math.min(5, D.length - 1); start({ k: "place", title: "배치 시험", lo: -1, hi: D.length, at: i, tried: [], qs: placeQs(D[i]) }); };
+const TY = { ear: "듣기", talk: "대화", fill: "빈칸", say: "말하기" };
+function drawRun(v) {
+  const r = V.run; hush();
+  if (r.set) return advance();
+  if (r.i >= r.qs.length) return r.k === "place" ? placeNext(v) : finish(v);
+  const q = r.qs[r.i], x = q.x, typing = A.S.settings.curMode === "type", total = r.k === "place" ? 20 : r.qs.length; r.tries = 0;
+  const optHtml = () => `<div class="sc-opts">${q.o.map((o, i) => `<button class="sc-opt" data-o="${i}">${esc(o.h)}</button>`).join("")}</div>`;
+  const body = q.ty === "ear" ? `<p class="small muted">듣고 뜻을 고르세요</p><div class="sc-ear"><button class="sc-play" data-r="play" aria-label="다시 듣기">🔊</button><button class="btn sm" data-r="slow">천천히</button><button class="btn sm" data-r="text">글로 보기</button></div><div class="sc-line" id="scTxt" ${hasTts() ? "hidden" : ""}>${esc(x.x)}</div>${optHtml()}`
+    : q.ty === "fill" ? `<p class="small muted">빈칸에 들어갈 말은?</p><b class="sc-ko">${esc(x.xk)}</b><div class="sc-line">${gapHtml(x)}</div>${optHtml()}`
+    : q.ty === "talk" ? `<p class="small muted">대화를 듣고 답하세요. ${esc(Object.values(q.g.talk.who).join(", "))}</p><div class="sc-ear"><button class="sc-play" data-r="talk" aria-label="대화 듣기">▶</button><button class="btn sm" data-r="text">글로 보기</button></div><div id="scTxt" class="sc-lines" ${hasTts() ? "hidden" : ""}>${q.g.talk.lines.map(([w, en]) => `<p class="${w}"><b>${w}</b> ${esc(en)}</p>`).join("")}</div><b class="sc-ko">${esc(q.q)}</b>${optHtml()}`
+    : `<div class="cur-mode" role="group" aria-label="답하는 방법"><button class="chip ${typing ? "" : "on"}" data-r="voice" aria-pressed="${!typing}">🎙 말하기</button><button class="chip ${typing ? "on" : ""}" data-r="type" aria-pressed="${typing}">⌨️ 타이핑</button></div><p class="small muted">빈칸을 채워 문장 전체를 ${typing ? "써" : "말해"} 보세요</p><b class="sc-ko">${esc(x.xk)}</b><div class="sc-line">${gapHtml(x)}</div><p class="small muted">빈칸 뜻: ${esc(x.k)}</p><div class="cur-hint" id="scHint" hidden>${esc(A.hint(x.key))}</div>
+      ${typing ? '<textarea id="scIn" rows="2" placeholder="문장 전체, 또는 빈칸 부분만 써도 돼요" autocapitalize="sentences" autocomplete="off" spellcheck="false"></textarea>' : ""}<div id="scOut" class="small" aria-live="polite"></div><div class="row sc-btns"><button class="btn primary big" data-r="mic">${typing ? "✓ 확인" : "🎙 말하기"}</button><button class="btn" data-r="hint">힌트</button></div>`;
+  v.innerHTML = `<div class="sc-run"><div class="sc-top"><button class="btn sm" data-r="quit">그만하기</button><b>${esc(r.title)}</b><span class="small muted">${r.k === "place" ? `${r.res.length + 1}번째` : `${r.i + 1}/${total}`}</span></div>
+    <div class="sc-prog"><i style="width:${Math.min(100, ((r.k === "place" ? r.res.length : r.i) / total) * 100)}%"></i></div>
+    <div class="card sc-q"><span class="tag">${TY[q.ty]}</span>${body}${r.k === "lesson" ? "" : '<button class="lnk small sc-idk" data-r="idk">모르겠어요</button>'}</div><div id="scAns" aria-live="polite"></div></div>`;
+  if (q.ty === "ear") say(x.x);
+  const el = $("#scIn", v); if (el) { el.focus({ preventScroll: true }); el.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $('[data-r="mic"]', v)?.click(); } }; }
+  v.onclick = (e) => { const o = e.target.closest("[data-o]"), b = e.target.closest("[data-r]"); if (o && !r.set) return settle(v, !!q.o[+o.dataset.o].ok, +o.dataset.o); if (b) runAct(v, b.dataset.r, q); };
+}
+async function runAct(v, k, q) {
+  const r = V.run, x = q.x;
+  if (k === "quit") { if (r.res.length && !confirm("그만할까요? 지금까지 푼 답은 남지 않아요.")) return; hush(); V.run = null; return A.render(); }
+  if (k === "play") return say(x.x); if (k === "slow") return say(x.x, undefined, .7);
+  if (k === "text") { const t = $("#scTxt", v); t.hidden = !t.hidden; if (!t.hidden) q.read = 1; return; }
+  if (k === "talk") { const b = $(".sc-play", v); if (b.textContent === "■") { hush(); b.textContent = "▶"; return; } b.textContent = "■"; await playTalk(q.g.talk, (i) => $$("#scTxt p", v).forEach((p, j) => p.classList.toggle("now", j === i))); if ($(".sc-play", v) === b) b.textContent = "▶"; return; }
+  if (k === "next") return advance(); if (k === "idk") return r.set || settle(v, false, -1);
+  if (k === "hint") { $("#scHint", v).hidden = false; q.hint = 1; return; }
+  if (k === "voice" || k === "type") { if (r.set || (A.S.settings.curMode === "type") === (k === "type")) return; A.S.settings.curMode = k; A.save(); return drawRun(v); }
+  if (k === "heard") { r.res[r.res.length - 1].ok = true; const a = $("#scAns", v); $(".sc-exp", a)?.classList.replace("bad", "ok"); $(".sc-res", a).textContent = "✓ 맞은 걸로 했어요"; $('[data-r="heard"]', a)?.remove(); return; }
+  if (k === "mic") {
+    if (r.set || r.busy) return; const out = $("#scOut", v), inp = $("#scIn", v); let text = "";
+    if (inp) { text = inp.value.trim(); if (!text) return inp.focus(); } else { r.busy = 1; hush(); try { const h = await A.hearSentence(x.x, out); text = h?.text || ""; } catch (e) { out.textContent = e.message; } r.busy = 0; if (V.run !== r || !out.isConnected || !text) return; }
+    const j = judge(x, text); r.tries++; q.said = text;
+    if (j.ok) return settle(v, true, -1, j);
+    out.innerHTML = `<div>${inp ? "내가 쓴 말" : "들린 말"}: “${esc(text)}”</div>${r.tries < 2 ? "한 번 더 해 보세요." : ""}`;
+    if (r.tries >= 2) settle(v, false, -1, j);
+  }
+}
+/** 답이 정해짐: 맞고 틀림과 설명을 보여 주고 다음으로 */
+function settle(v, ok, oi, j) {
+  const r = V.run, q = r.qs[r.i], x = q.x; r.set = true; hush(); r.res.push({ q, ok });
+  $$(".sc-opt", v).forEach((b, i) => { b.disabled = true; if (q.o[i].ok) b.classList.add("ok"); else if (i === oi) b.classList.add("bad"); });
+  $$('.sc-idk, [data-r="mic"], [data-r="hint"]', v).forEach((b) => (b.disabled = true)); const inp = $("#scIn", v); if (inp) inp.disabled = true;
+  $("#scAns", v).innerHTML = `<div class="card sc-exp ${ok ? "ok" : "bad"}"><div class="small sc-res">${ok ? "✓ 맞았어요" : q.ty === "say" ? "이렇게 말해요" : "✗ 정답은 이거예요"}</div>${x ? `${reveal(x)}` : `<b>${esc(q.o.find((o) => o.ok).h)}</b>`}
+    ${j && !ok && j.score >= 20 ? `<div class="small sc-diff"><span class="muted">빠지거나 다른 곳</span> ${j.html}</div>` : ""}${!ok && q.ty === "say" && q.said ? `<button class="lnk small" data-r="heard">${A.S.settings.curMode === "type" ? "다른 말이지만 맞게 썼어요" : "제대로 말했는데 잘못 들었어요"}</button>` : ""}</div><button class="btn primary big" data-r="next" id="scNext">${r.i + 1 >= r.qs.length && r.k !== "place" ? "결과 보기" : "다음"}</button>`;
+  if (x) say(x.x); const n = $("#scNext", v); n.focus({ preventScroll: true }); n.scrollIntoView({ block: "nearest" });
+}
+function advance() {
+  const r = V.run, last = r.res[r.res.length - 1], q = last.q; hush();
+  if (r.k === "lesson" && q.ty === "say") { if (!q.re) A.curMark(q.x, last.ok, true); if (!last.ok && !q.re) r.qs.push({ ...q, re: 1, said: "" }); }   // 틀린 문장은 끝에 한 번 더
+  r.set = false; r.i++; A.render(); scrollTo(0, 0);
+}
+// 키보드: 1~4 보기 고르기, Enter 다음
+addEventListener("keydown", (e) => { if (!A || !V.run || A.tab() !== "school" || /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || "") || !$("#sheet").hidden) return; const b = /^[1-4]$/.test(e.key) && $$(".sc-opt")[+e.key - 1]; if (b && !b.disabled) b.click(); });
+
+function placeNext(v) {
+  const r = V.run, n = r.res.slice(-4).filter((a) => a.ok).length; r.tried.push([D[r.at].id, n]); n >= 3 ? (r.lo = r.at) : (r.hi = r.at);
+  if (r.hi - r.lo > 1 && r.res.length < 20) { r.at = Math.floor((r.lo + r.hi) / 2); r.qs = placeQs(D[r.at]); r.i = 0; r.set = false; return drawRun(v); }
+  const g = D[Math.min(r.hi, D.length - 1)], by = (t) => { const a = r.res.filter((y) => t.includes(y.q.ty)); return `${a.filter((y) => y.ok).length}/${a.length}`; }, tried = r.tried;
+  V.run = null; ST().placed = { at: new Date().toISOString(), g: g.id, r: tried }; A.save();
+  v.innerHTML = `<button class="lnk sc-back" data-sc="map">‹ 학교 지도</button><section class="card sc-card"><div class="sc-ban">${banner(g.sch)}<span class="sc-tag">배치 시험 결과</span></div><div class="sc-in"><h2>${gname(g)}부터 시작해요</h2><p class="small sc-p">${esc(g.t)}. ${r.hi >= D.length ? "끝까지 통과했어요. 마지막 학년으로 마무리해요." : "처음으로 막힌 학년이에요."}</p>
+    <div class="grid2 sc-two"><div class="stat"><b>${by(["ear", "fill"])}</b><span>알아듣기, 고르기</span></div><div class="stat"><b>${by(["say"])}</b><span>직접 말하기</span></div></div>
+    <ul class="sc-tried">${[...tried].sort((a, b) => D.findIndex((y) => y.id === a[0]) - D.findIndex((y) => y.id === b[0])).map(([id, k]) => `<li class="${k >= 3 ? "ok" : "bad"}"><span>${gname(grade(id))}</span><b>${k}/4 ${k >= 3 ? "통과" : "막힘"}</b></li>`).join("")}</ul>
+    <button class="btn primary big" data-sc="enrol" data-g="${g.id}">${gname(g)}에 들어가기</button><button class="btn big" data-sc="map">다른 학년 고르기</button><p class="small muted sc-p">앞 학년은 '건너뜀'으로 남아요. 짧은 시험이라 정확한 등급은 아니니, 쉬우면 학년말 시험으로 바로 넘어가세요.</p></div></section>`;
+  V.g = ""; bind(v);
+}
+function finish(v) {
+  const r = V.run, ok = r.res.filter((a) => a.ok).length, n = r.res.length, bad = r.res.filter((a) => !a.ok && a.q.x), read = r.res.filter((a) => a.q.read && a.q.ty !== "fill").length; V.run = null;
+  const types = ["ear", "talk", "fill", "say"].map((t) => [t, r.res.filter((a) => a.q.ty === t)]).filter(([, a]) => a.length), score = types.map(([t, a]) => `<div class="stat"><b>${a.filter((y) => y.ok).length}<em>/${a.length}</em></b><span>${TY[t]}</span></div>`).join("");
+  const miss = bad.length ? `<h3 style="margin-top:14px">놓친 표현</h3><ul class="sc-miss">${[...new Map(bad.map((a) => [a.q.x.id, a.q.x])).values()].map((x) => `<li><span><b>${esc(x.e)}</b><small>${esc(x.k)}</small></span><button class="act" data-say="${esc(x.x)}" aria-label="예문 듣기">🔊</button></li>`).join("")}</ul>` : "";
+  if (r.k === "lesson") {
+    const say1 = r.res.filter((a) => a.q.ty === "say" && !a.q.re), k = say1.filter((a) => a.ok).length, nu = r.un + 1;
+    if (!ST().cur && !ST().placed) { ST().cur = r.g.id; ST().at = new Date().toISOString(); A.save(); }   // 학년을 안 정하고 수업부터 들었으면 그 학년으로
+    v.innerHTML = `<button class="lnk sc-back" data-sc="grade" data-g="${r.g.id}">‹ ${gname(r.g)}</button><div class="card sc-end"><h2>단원 수업 끝</h2><p class="sc-p"><b>${k}/${say1.length}</b>개를 바로 말했어요. 내일 수업에서 다시 물어볼게요. 다른 날 두 번 이어서 말하면 내 말이 돼요.</p>${miss}
+      ${nu < 4 ? `<button class="btn primary big" data-sc="lesson" data-g="${r.g.id}" data-u="${nu}">다음 단원: ${esc(r.g.units[nu].t)}</button>` : ""}<button class="btn big" data-sc="grade" data-g="${r.g.id}">${gname(r.g)} 교실로</button></div>`;
+    V.g = r.g.id; return bind(v);
+  }
+  // 시험: 말하기 정답은 오늘 바로 말한 것으로, 틀린 것은 내일 복습으로
+  for (const a of r.res) if (a.q.x) { if (!a.ok) A.curMark(a.q.x, false); else if (a.q.ty === "say") A.curMark(a.q.x, true); }
+  const box = r.k === "exam" ? ST().ex : ST().dip, id = r.k === "exam" ? r.g.id : r.s, [, need] = r.k === "exam" ? EXAM : GRAD, was = box[id] || { b: 0, n: 0, p: "" }, pass = ok >= need;
+  box[id] = { b: Math.max(was.b, ok), n: was.n + 1, p: was.p || (pass ? A.today() : "") };
+  if (r.k === "grad" && pass) for (const g of D.filter((y) => y.sch === r.s)) { const e = ST().ex[g.id] || { b: 0, n: 0, p: "" }; if (!e.p) ST().ex[g.id] = { ...e, p: A.today(), g: 1 }; }   // 졸업하면 그 학교 학년은 모두 통과
+  A.save();
+  const lastG = r.k === "exam" ? r.g : D.filter((g) => g.sch === r.s).pop(), nx = D[D.indexOf(lastG) + 1], s = r.k === "exam" ? stat(r.g) : null;
+  v.innerHTML = `<button class="lnk sc-back" data-sc="map">‹ 학교 지도</button><section class="card sc-card"><div class="sc-ban">${banner(lastG.sch, "day")}<span class="sc-tag">${esc(r.title)}</span></div><div class="sc-in sc-end">${r.k === "grad" && pass ? dipHtml(r.s) : `<h2>${pass ? "통과했어요" : "조금 모자라요"}</h2>`}
+    <p class="sc-big"><b>${ok}</b>/${n}<small>통과 ${need}</small></p><div class="stats sc-types">${score}</div>${read ? `<p class="small muted">글로 보고 푼 문제 ${read}개</p>` : ""}
+    <p class="sc-p">${pass ? (r.k === "grad" ? "이 학교의 학년을 모두 통과로 올렸어요." : s.master ? "이 학년을 마스터했어요." : `표현 ${NEED - s.own}개를 더 내 말로 만들면 마스터예요.`) : `${need - ok}개만 더 맞히면 통과예요. 놓친 표현은 내일 수업에서 다시 물어볼게요.`}</p>
+    ${pass && nx ? `<button class="btn primary big" data-sc="enrol" data-g="${nx.id}">${gname(nx)}으로 올라가기</button>` : pass ? "" : `<button class="btn primary big" data-sc="${r.k}" data-g="${r.g?.id || ""}" data-s="${r.s || ""}">다시 보기</button>`}<button class="btn big" data-sc="grade" data-g="${lastG.id}">${gname(lastG)} 교실로</button>${miss}</div></section>`;
+  V.g = ""; bind(v);
+}
+
+// ── 졸업장·대화·설명 ─────────────────────────────────────
+const dipHtml = (s) => { const d = ST().dip[s] || {}, gs = D.filter((g) => g.sch === s); return `<div class="sc-paper">${seal(SCH[s].s[0])}<small>원어민 학교</small><h2>${SCH[s].t} 졸업장</h2><p>${gs.length}개 학년, 표현 ${gs.length * 40}개 과정의 졸업 시험을 통과했습니다.</p><p><b>${dot(d.p || A.today())}</b> · ${d.b}/${GRAD[0]}</p></div>`; };
+function showDip(s) { A.openSheet(`${dipHtml(s)}<p class="small muted" style="margin-top:12px">이 과정의 표현을 알아듣고 바로 말할 수 있다는 뜻이에요. 같은 나이 원어민과 어휘 전체가 같다는 뜻은 아니에요.</p><button class="btn big" id="scDipAgain">졸업 시험 다시 보기</button>`); $("#scDipAgain").onclick = () => startGrad(s); }
+function talkSheet(g) {
+  const t = g.talk, qs = talkQs(g); let left = qs.length, right = 0;
+  A.openSheet(`<h2>${esc(t.t)}</h2><p class="small muted">${gname(g)} · A ${esc(t.who.A)}, B ${esc(t.who.B)}</p><div class="row sc-btns"><button class="btn primary" id="scPlay">▶ 처음부터 듣기</button><button class="btn" id="scHide" aria-pressed="false">글 가리기</button></div>
+    <div class="sc-dlg" id="scDlg">${t.lines.map(([w, en, ko]) => `<div class="${w}"><div class="en">${A.tappable(en)}</div><div class="ko">${esc(ko)}</div><button class="act" data-say="${esc(en)}" data-lang="${w === "A" ? "en-US" : "en-GB"}" aria-label="이 줄 듣기">🔊</button></div>`).join("")}</div>
+    ${qs.map((q, i) => `<div class="sc-tq" data-q="${i}"><b>${esc(q.q)}</b><div class="sc-opts">${q.o.map((o, k) => `<button class="sc-opt" data-o="${k}">${esc(o.h)}</button>`).join("")}</div></div>`).join("")}<p id="scTalkEnd" class="small" aria-live="polite"></p>`);
+  const pb = $("#scPlay"), lines = $$("#scDlg > div"), idle = () => { pb.textContent = "▶ 처음부터 듣기"; lines.forEach((l) => l.classList.remove("now")); };
+  pb.onclick = async () => { if (pb.dataset.on) { delete pb.dataset.on; hush(); return idle(); } pb.dataset.on = 1; pb.textContent = "■ 멈춤"; await playTalk(t, (i) => lines.forEach((l, j) => l.classList.toggle("now", j === i))); if (pb.isConnected && pb.dataset.on) { delete pb.dataset.on; idle(); } };
+  $("#scDlg").onclick = (e) => { if (!e.target.closest("[data-say], .w")) return; hush(); if (pb.dataset.on) { delete pb.dataset.on; idle(); } };
+  $("#scHide").onclick = (e) => { const h = $("#scDlg").classList.toggle("hide"); e.target.textContent = h ? "글 보이기" : "글 가리기"; e.target.setAttribute("aria-pressed", h); };
+  $$(".sc-tq").forEach((el) => (el.onclick = (e) => { const b = e.target.closest(".sc-opt"); if (!b || b.disabled) return; const q = qs[+el.dataset.q], ok = !!q.o[+b.dataset.o].ok; $$(".sc-opt", el).forEach((o, i) => { o.disabled = true; if (q.o[i].ok) o.classList.add("ok"); }); if (!ok) b.classList.add("bad"); else right++;
+    if (!--left) { ST().talk[g.id] = Math.max(ST().talk[g.id] || 0, right); A.save(); A.log("school"); $("#scTalkEnd").innerHTML = `<b>${right}/2</b> ${right === 2 ? "다 알아들었어요." : "글을 보며 한 번 더 들어 보세요."}`; } }));
+}
+/** AI 또래 대화: 이 학년에서 배우는 중인 표현 3개를 목표로 */
+function aiTalk(g) {
+  const xs = BY[g.id], t = [...shuffle(xs.filter((x) => itemSt(x) && !isMine(itemSt(x)))), ...shuffle(xs.filter((x) => isMine(itemSt(x)))), ...shuffle(xs.filter((x) => !itemSt(x) && x.f === 3))].slice(0, 3);
+  A.startRoleplay(null, `[${gname(g)}] ${g.ai}`, { targets: t, banner: banner(g.sch), roles: "A = me (a Korean adult learner practising as someone of the same age as B), B = a native speaker of the age described in the situation. B must talk exactly like a real native speaker of that age: the same easy or advanced words, the same tone" });
+}
+function infoSheet() {
+  const n = (f) => items.filter((x) => x.f === f).length;
+  A.openSheet(`<h2>이 학교는 이렇게 만들었어요</h2><div class="sc-info">
+    <h3>학년을 나눈 기준</h3><p>미국 학생들이 어느 학년에 그 말을 아는지 시험으로 잰 연구(Brysbaert와 Biemiller, 2017)와 몇 살에 익혔는지 물은 연구(Kuperman 외, 2012)를 참고했어요. 그 위에 나이마다 실제로 하는 말(놀이, 친구 문제, 진로, 토론, 회의)을 주제로 묶었어요. 정부가 정한 등급이나 공인 시험은 아니에요.</p>
+    <h3>자주 쓰는 말인지 확인한 방법</h3><p>원어민이 실제로 말한 기록 약 1,680만 단어에서 ${items.length}개를 하나씩 세었어요. 부모와 아이의 대화, 전화 통화, 얼굴을 보고 한 대화, 시트콤 대본, 회의, 최근 몇 년의 팟캐스트예요.</p>
+    <ul class="sc-flist">${[3, 2, 1].map((f) => `<li>${freq({ f })} <b>${F[f][0]}</b> ${F[f][1]} <span class="muted">${n(f)}개</span></li>`).join("")}</ul>
+    <h3>마스터의 뜻</h3><p>'내 말'은 다른 날 두 번 이어서 바로 말한 표현이에요. 한 학년의 표현 40개 가운데 ${NEED}개를 내 말로 만들고 학년말 시험에서 ${EXAM[1]}/${EXAM[0]} 이상을 받으면 마스터예요. 졸업 시험은 ${GRAD[1]}/${GRAD[0]} 이상이에요.</p>
+    <h3>알아 두세요</h3><p>같은 나이 원어민은 여기 있는 표현보다 훨씬 많은 단어를 알아요. 졸업은 그 단계에서 자주 쓰는 표현을 알아듣고 바로 말할 수 있다는 뜻이에요. 셈에 쓴 기록은 대부분 미국 영어예요. <span class="sc-nz">NZ</span> 표시는 뉴질랜드에서 흔한 쓰임을 설명에 따로 적은 것으로, 센 결과가 아니에요.</p>
+    <p class="small muted">센 자료: AO-CHILDES, Switchboard, Santa Barbara Corpus, AMI Meeting Corpus, 시트콤 대본(Friends, Seinfeld), Overheard in New York, 공개된 팟캐스트 녹취록</p></div>`);
+}
+return { init: (app) => { A = app; }, items, mark, next, judge, ask, reveal, gramOrder, gramGrade, home, view, gname, stat, cur: () => cur(), leave: () => hush(), _: { choices, examQs, gradQs, placeQs, lessonQs, V: () => V } };
+})();

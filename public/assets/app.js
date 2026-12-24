@@ -23,10 +23,21 @@ function toast(msg, ms = 2200) {
 // ── 상태 & 동기화 ───────────────────────────────────────
 let CODE = "";
 let S = null;
-const blank = () => ({ v: 1, rev: 0, created: today(), saved: [], scenarios: [], wrong: [], words: [], history: {}, done: {}, expr: {}, speak: {}, train: {}, errors: [], monos: [], monoLog: [], monoWeak: {}, game: {}, settings: { accent: "en-US", rate: 0.95, showKo: true } });
+const blank = () => ({ v: 1, rev: 0, created: today(), saved: [], scenarios: [], wrong: [], words: [], history: {}, done: {}, expr: {}, speak: {}, train: {}, errors: [], monos: [], monoLog: [], monoWeak: {}, game: {}, school: {}, settings: { accent: "en-US", rate: 0.95, showKo: true } });
 /** 장면 게임 기록(별·스티커·돌발 상황·퀘스트·친밀도·경험치). 두 기기 기록은 큰 값끼리 합침 */
 const fixGame = (g) => { g = g && typeof g === "object" && !Array.isArray(g) ? g : {}; for (const k of ["stars", "stk", "ev", "f", "d", "q", "xp", "c"]) if (!g[k] || typeof g[k] !== "object" || Array.isArray(g[k])) g[k] = {}; return g; };
 const mergeGame = (a, b) => { const out = { ...b }; for (const [k, v] of Object.entries(a || {})) { const c = out[k]; out[k] = v && typeof v === "object" ? mergeGame(v, c && typeof c === "object" ? c : {}) : typeof v === "number" ? Math.max(v, +c || 0) : c && c < v ? c : v; } return out; };
+/** 원어민 학교 기록(school.js): cur 지금 학년(at 바꾼 때), placed 배치 결과, ex[학년]·dip[학교] = { b 최고, n 횟수, p 통과한 날 }, talk[학년] 점수 */
+const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const fixSchool = (x) => { x = isObj(x) ? x : {}; for (const k of ["ex", "dip", "talk"]) if (!isObj(x[k])) x[k] = {}; if (typeof x.cur !== "string") x.cur = ""; return x; };
+function mergeSchool(a, b) {
+  const out = fixSchool({ ...b }), o = fixSchool({ ...a });
+  if ((o.at || "") > (out.at || "")) { out.cur = o.cur; out.at = o.at; }
+  if ((o.placed?.at || "") > (out.placed?.at || "")) out.placed = o.placed;
+  for (const k of ["ex", "dip"]) for (const [g, v] of Object.entries(o[k])) { const c = out[k][g]; out[k][g] = c ? { ...c, b: Math.max(c.b || 0, v.b || 0), n: Math.max(c.n || 0, v.n || 0), p: [c.p, v.p].filter(Boolean).sort()[0] || "" } : v; }
+  for (const [g, v] of Object.entries(o.talk)) out.talk[g] = Math.max(out.talk[g] || 0, +v || 0);
+  return out;
+}
 
 function fix(s) {
   const b = blank();
@@ -37,6 +48,7 @@ function fix(s) {
   if (!s.cur || typeof s.cur !== "object") s.cur = {};
   s.cur = Object.assign({ items: {}, extra: {}, tests: [], lastTest: "" }, s.cur);
   s.game = fixGame(s.game);
+  s.school = fixSchool(s.school);
   return s;
 }
 
@@ -67,6 +79,7 @@ function mergeStates(a, b) {
   }
   for (const [k, v] of Object.entries(a.done || {})) out.done[k] = out.done[k] || v;
   out.game = fixGame(mergeGame(a.game, out.game));
+  out.school = mergeSchool(a.school, out.school);
   out.settings = Object.assign({}, b.settings, a.settings);
   for (const [k, v] of Object.entries(a.expr || {})) out.expr[k] = Object.assign({}, v, out.expr[k] || {});
   if (a.cur) {
@@ -899,10 +912,10 @@ async function hearFree(out) {
 
 // ── 🎭 AI 역할극: AI가 B 역할, 내가 A. 말하면 받아 적고 → 내 문장 교정 + B가 대답(음성). 끝나면 고친 문장을 복습에 ──
 const RP_MAX_TURNS = 7;
-function startRoleplay(sc, custom) {
+function startRoleplay(sc, custom, o = {}) {
   const scenario = custom || `${sc.title}${sc.setting ? " — " + sc.setting : ""}`;
-  const roles = custom ? "A = me (the learner, a Korean parent living in Auckland), B = the other person in this situation" : `A = ${sc.roles?.A || "me"}, B = ${sc.roles?.B || "the other person"}`;
-  const rp = { scenario, roles, lines: [], turns: 0, done: false, busy: false, targets: curRoleTargets(), used: {} };
+  const roles = o.roles ? o.roles : custom ? "A = me (the learner, a Korean parent living in Auckland), B = the other person in this situation" : `A = ${sc.roles?.A || "me"}, B = ${sc.roles?.B || "the other person"}`;
+  const rp = { scenario, roles, lines: [], turns: 0, done: false, busy: false, targets: o.targets || curRoleTargets(), used: {} };
   openSheet(`<div class="rp-scene" id="rpScene" hidden></div><h2>🎭 AI 역할극</h2><p class="small muted" style="margin:2px 0 8px">${esc(scenario)}<br>AI가 상대(B), 내가 A예요. 🎙를 누르고 말하면 받아 적어 대답해요. 막히면 🆘 모범답안을 보거나, ✍ 로 <b>한국어로 쓰면 영어로</b> 바꿔 줘요.</p>
     ${rp.targets.length ? `<div class="rp-targets" id="rpTargets"></div>` : ""}
     <div id="rpLog" class="rplog"></div>
@@ -910,11 +923,12 @@ function startRoleplay(sc, custom) {
     <div class="row" style="gap:6px"><button class="btn primary big" id="rpMic" style="flex:1">🎙 말하기</button><button class="btn" id="rpType" aria-label="글로 쓰기 (한국어도 가능)">✍ 글로</button><button class="btn" id="rpEnd">끝내기</button></div>
     <div id="rpTypeBox" hidden style="margin-top:6px"><div class="row" style="gap:6px"><input class="text" id="rpIn" placeholder="영어로, 또는 한국어로 쓰세요" style="flex:1"><button class="btn primary" id="rpSend">보내기</button></div>
       <div class="small muted" id="rpKoHint" style="margin-top:4px">🇰🇷 영어가 안 나오면 <b>한국어로 쓰세요</b>. 지금 상황에 맞는 영어로 바꿔 주고, 복습 문장에도 자동으로 저장해요.</div></div>`);
-  const log = $("#rpLog"), out = $("#rpOut"), scn = game((g) => g.rpScene($("#rpScene"), sc, custom));
+  const log = $("#rpLog"), out = $("#rpOut"), scn = o.banner ? null : game((g) => g.rpScene($("#rpScene"), sc, custom));
+  if (o.banner) { $("#rpScene").innerHTML = o.banner; $("#rpScene").classList.add("ban"); $("#rpScene").hidden = false; }
   const hist = () => rp.lines.map((l) => `${l.sp}: ${l.en}`).join("\n");
   // 🎯 커리큘럼 목표 표현: 상대 AI 가 자연스럽게 쓸 기회를 만들고, 내가 쓰면 ✓ (내 힘으로 쓴 훈련 표현은 복습 통과로)
   const drawTargets = () => { const el = $("#rpTargets"); if (!el) return;
-    el.innerHTML = `<span class="small muted">🎯 이번 역할극에서 써 볼 표현 <small>(커리큘럼)</small></span>${rp.targets.map((x) => `<span class="rp-tg ${rp.used[x.id] ? "on" : ""}" title="${esc(x.k)}">${rp.used[x.id] ? "✓ " : ""}${esc(x.e)}<small>${esc(x.k)}</small></span>`).join("")}`; };
+    el.innerHTML = `<span class="small muted">🎯 이번 역할극에서 써 볼 표현</span>${rp.targets.map((x) => `<span class="rp-tg ${rp.used[x.id] ? "on" : ""}" title="${esc(x.k)}">${rp.used[x.id] ? "✓ " : ""}${esc(x.e)}<small>${esc(x.k)}</small></span>`).join("")}`; };
   drawTargets();
   const checkTargets = (line, assist) => {
     let hit = false;
@@ -1399,11 +1413,12 @@ function newMonoSheet() {
 }
 
 // ── 화면 ────────────────────────────────────────────────
-const TITLES = { home: "홈", speak: "오늘의 스피킹", mono: "독백 낭독", write: "영작 훈련", train: "동사·5형식·시제", vault: "복습·보관함" };
-let TAB = "home";
+const TITLES = { ...(window.ETSchool ? { school: "원어민 학교" } : {}), home: "홈", speak: "오늘의 스피킹", mono: "독백 낭독", write: "영작 훈련", train: "동사·5형식·시제", vault: "복습·보관함" };
+let TAB = "home", SUB = "";   // SUB: 학교 화면에서 보는 학년(#school/e3)
 function go(tab) {
-  if (!TITLES[tab]) tab = "home";
-  TAB = tab;
+  const [t, sub = ""] = String(tab).split("/"); if (!TITLES[t]) tab = "home";
+  if (TAB === "school" && t !== "school") school((s) => s.leave());
+  TAB = TITLES[t] ? t : "home"; SUB = TAB === "school" ? sub : "";
   if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
   render();
   window.scrollTo(0, 0);
@@ -1414,12 +1429,15 @@ function render() {
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === TAB));
   const due = dueItems().length; const bd = $("#dueBadge"); bd.hidden = !due; bd.textContent = due;
   if (TAB !== "mono") stopMono();
+  if (TAB === "school") return void (school((s) => (s.view($("#view"), SUB), true)) || go("home"));
   ({ home: renderHome, speak: renderSpeak, mono: renderMono, write: renderWrite, train: renderTrain, vault: renderVault })[TAB]($("#view"));
   curAfterRender(TAB, $("#view"));
-  if (TAB === "home") game((g) => g.home($("#view")));
+  if (TAB === "home") { game((g) => g.home($("#view"))); school((s) => s.home($("#view"))); }
 }
 /** 장면 게임(game.js)은 덤이라, 못 불러오거나 오류가 나도 나머지 화면은 그대로 돌아가게 감싼다 */
 function game(fn) { if (!window.ETGame) return null; try { return fn(window.ETGame); } catch (e) { console.error("장면 게임", e); return null; } }
+/** 원어민 학교(school.js)도 마찬가지로 감싼다. 없으면 예전 커리큘럼 카드가 그대로 나옴 */
+function school(fn) { if (!window.ETSchool) return null; try { return fn(window.ETSchool); } catch (e) { console.error("원어민 학교", e); return null; } }
 $("#tabbar").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.tab); };
 $("#toolsBtn").onclick = () => openTools();
 $("#codeChip").onclick = () => {
@@ -1516,7 +1534,7 @@ const daySent = (x = {}) => SENT_KINDS.reduce((a, k) => a + (x[k] || 0), 0) + (x
 /** 오늘의 할 일 4가지(스피킹 12·독백 1·영작 10·동사/5형식 10) 중 끝낸 개수 */
 const dayGoalN = (x = {}) => [(x.speak || 0) >= 12, (x.mono || 0) >= 1, (x.write || 0) >= 10, (x.drill || 0) >= 10].filter(Boolean).length;
 const isActiveDay = (d) => Object.values(S.history[d] || {}).some((v) => v > 0);
-const ACT_LABEL = [["speak", "스피킹"], ["cur", "커리큘럼"], ["write", "영작"], ["drill", "동사·5형식"], ["review", "복습"], ["shadow", "따라 말하기"], ["dictation", "받아쓰기"], ["weak", "약점 연습"], ["scene", "장면 다시 플레이"], ["mono", "독백"], ["roleplay", "역할극"]];
+const ACT_LABEL = [["speak", "스피킹"], ["cur", "오늘 수업"], ["school", "학교 대화"], ["write", "영작"], ["drill", "동사·5형식"], ["review", "복습"], ["shadow", "따라 말하기"], ["dictation", "받아쓰기"], ["weak", "약점 연습"], ["scene", "장면 다시 플레이"], ["mono", "독백"], ["roleplay", "역할극"]];
 const WD_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const wdOf = (d) => new Date(d + "T12:00:00Z").getUTCDay();
 const monthDays = (m) => { const [y, mo] = m.split("-").map(Number), n = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return [...Array(n)].map((_, i) => `${m}-${String(i + 1).padStart(2, "0")}`); };
@@ -1764,17 +1782,18 @@ function weakPractice(type) {
 const maskCode = (c) => String(c || "").slice(0, 2) + "•".repeat(Math.max(2, String(c || "").length - 2));
 
 // =========================================================
-// 📘 생활 필수 표현 커리큘럼: 600개를 순서대로 하루 10개씩 음성으로 훑고, 모르는 것만 훈련 + 간격 복습
+// 📘 오늘 수업: 생활 필수 표현 600개(curriculum.js) + 원어민 학교 또래 표현 640개(school.js)를 하루 10개씩 말해 보고, 모르는 것만 훈련 + 간격 복습
+//  배우는 순서는 원어민 학교의 지금 학년부터(school.js next). 학교 파일이 없으면 예전처럼 생활 표현만 순서대로
 //  상태 S.cur.items[id] = { st: 'pass'(바로 말함) | 'train'(훈련 중) | 'learned'(익힘), box, due, first, n, at }
 // =========================================================
 const CUR_DAILY = 10, CUR_BACKLOG = 30, CUR_GAPS = [1, 3, 7, 14, 30];
 const CUR_LIST = (() => { const out = []; (window.CURRICULUM || []).forEach((u, ui) => u.items.forEach((it, k) => out.push({ id: `${u.id}-${String(k + 1).padStart(2, "0")}`, ui, unit: u, e: it[0], k: it[1], x: it[2], n: it[3] || "" }))); return out; })();
-const CUR_BY = new Map(CUR_LIST.map((x) => [x.id, x]));
+const SCH_LIST = school((s) => s.items) || [], CUR_ALL = [...CUR_LIST, ...SCH_LIST];   // 학교 표현은 x.sch
 const curSt = (id) => S.cur.items[id];
-const curDueList = () => CUR_LIST.filter((x) => { const c = curSt(x.id); return c && c.st === "train" && (c.due || "") <= today(); });
-const curNewToday = () => CUR_LIST.filter((x) => (curSt(x.id) || {}).first === today()).length;
+const curDueList = () => CUR_ALL.filter((x) => { const c = curSt(x.id); return c && c.st === "train" && (c.due || "") <= today(); });
+const curNewToday = () => CUR_ALL.filter((x) => (curSt(x.id) || {}).first === today()).length;
 const curQuota = () => CUR_DAILY * (1 + (S.cur.extra[today()] || 0));
-const curNext = (n) => CUR_LIST.filter((x) => !curSt(x.id)).slice(0, n);
+const curNext = (n) => school((s) => s.next(n, CUR_LIST)) || CUR_LIST.filter((x) => !curSt(x.id)).slice(0, n);
 /* 🧩 오늘의 문법: 기본동사·5형식·시제·가정법 186문장을 단원 주제에 맞춰 나눠, 커리큘럼 안에서 하루 3문장씩 같이 훈련
  *  진도는 커리큘럼과 같은 S.cur.items 에 'g-…' id로 저장(같은 간격 복습). 결과는 훈련 탭 정답률(S.train)에도 반영 */
 const UNIT_GRAM = { u01: ["tense:pres", "verb:get"], u02: ["verb:put", "form:1"], u03: ["tense:presprog", "verb:do"], u04: ["verb:make", "form:3"], u05: ["verb:have", "tense:past"],
@@ -1802,7 +1821,7 @@ const GRAM_LIST = GRAM_SETS.flatMap((g) => g.set.items.map((it, k) => ({ id: `g-
 const gramDueList = () => GRAM_LIST.filter((x) => { const c = curSt(x.id); return c && c.st === "train" && (c.due || "") <= today(); });
 const gramNewToday = () => GRAM_LIST.filter((x) => (curSt(x.id) || {}).first === today()).length;
 const gramQuota = () => GRAM_DAILY * (1 + (S.cur.extra[today()] || 0));
-const gramNext = (n) => GRAM_LIST.filter((x) => !curSt(x.id)).slice(0, n);
+const gramNext = (n) => { const o = school((s) => s.gramOrder()), at = (x) => { const i = o.indexOf(x.gkey); return i < 0 ? 999 : i; }, xs = GRAM_LIST.filter((x) => !curSt(x.id)); return (o ? xs.map((x, i) => [at(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((p) => p[2]) : xs).slice(0, n); };
 const gramSeen = () => GRAM_LIST.filter((x) => curSt(x.id)).length;
 /** 오늘 커리큘럼이 다루는 문법 세트(훈련 탭 기본 선택에도 씀) */
 function gramToday() { const x = gramNext(1)[0] || GRAM_LIST.filter((y) => (curSt(y.id) || {}).first === today()).pop(); return x ? x.gs : null; }
@@ -1813,15 +1832,17 @@ function curStats() {
 }
 /** 오늘 할 몫이 끝났나: 오늘 새 표현 몫(복습 밀림이 크면 0) + 오늘 복습 */
 function curTodayLeft() {
-  const due = curDueList().length, backlog = due > CUR_BACKLOG;
-  const newLeft = backlog && S.cur.forceNew !== today() ? 0 : Math.max(0, Math.min(curQuota() - curNewToday(), CUR_LIST.length - curStats().seen));
+  const dues = curDueList(), due = dues.length, backlog = dues.filter((x) => !(x.sch && !curSt(x.id).w)).length > CUR_BACKLOG;   // 바로 말한 학교 표현의 확인 복습은 밀림으로 치지 않음
+  const newLeft = backlog && S.cur.forceNew !== today() ? 0 : Math.max(0, Math.min(curQuota() - curNewToday(), CUR_ALL.length - CUR_ALL.filter((x) => curSt(x.id)).length));
   const gDue = Math.min(gramDueList().length, 10), gNew = backlog && S.cur.forceNew !== today() ? 0 : Math.max(0, Math.min(gramQuota() - gramNewToday(), GRAM_LIST.length - gramSeen()));
   return { due, newLeft, backlog, gDue, gNew, left: due + newLeft + gDue + gNew };
 }
-function curMark(x, ok) {
+/** taught: 수업에서 방금 배우고 말한 것(원어민 학교 단원 수업) */
+function curMark(x, ok, taught) {
   const c = S.cur.items[x.id] || { first: today(), n: 0, box: 0 };
   c.n = (c.n || 0) + 1; c.at = new Date().toISOString();
-  if (!c.st) { if (ok) { c.st = "pass"; } else { c.st = "train"; c.box = 0; c.due = addDays(today(), 1); } }
+  if (x.sch) window.ETSchool.mark(c, ok, taught);
+  else if (!c.st) { if (ok) { c.st = "pass"; } else { c.st = "train"; c.box = 0; c.due = addDays(today(), 1); } }
   else if (c.st === "train") {
     if (ok) { c.box = (c.box || 0) + 1; if (c.box >= CUR_GAPS.length) { c.st = "learned"; c.due = ""; } else c.due = addDays(today(), CUR_GAPS[c.box]); }
     else { c.box = 0; c.due = addDays(today(), 1); }
@@ -1830,10 +1851,12 @@ function curMark(x, ok) {
   if (x.g) { const t = { ...(S.train[x.gkey] || { n: 0, ok: 0 }) }; t.n++; if (ok) t.ok++; t.at = today(); S.train[x.gkey] = t; log("drill"); }
   if (!ok) curToReview(x); else save();
 }
+/** 표현마다 물어볼 한국어·정답·힌트: 학교 표현은 예문 전체(빈칸 채워 말하기), 나머지는 표현 */
+const curAsk = (x) => (x.sch ? { ko: x.xk, en: x.x, hint: x.key, src: "원어민 학교 · " } : { ko: x.k, en: x.e, hint: x.e, src: "커리큘럼 · " });
 function curToReview(x) {
-  const existed = S.wrong.some((w) => !w.del && norm(w.en) === norm(x.e));
-  addWrong({ ko: x.k, en: x.e, src: "커리큘럼 · " + x.unit.t }, "", { why: x.g ? `${x.gs.name} — ${x.gs.rule}${x.n ? " · " + x.n : ""}` : `예: ${x.x}${x.n ? " · " + x.n : ""}`, types: x.g && x.gs.kind === "tense" ? ["시제"] : [] });
-  if (!existed) { const w = S.wrong.find((y) => norm(y.en) === norm(x.e)); if (w) w.natural = x.x; save(); }
+  const q = curAsk(x), existed = S.wrong.some((w) => !w.del && norm(w.en) === norm(q.en));
+  addWrong({ ko: q.ko, en: q.en, src: q.src + x.unit.t }, "", { why: x.sch ? `${x.e} = ${x.k}${x.n ? " · " + x.n : ""}` : x.g ? `${x.gs.name} — ${x.gs.rule}${x.n ? " · " + x.n : ""}` : `예: ${x.x}${x.n ? " · " + x.n : ""}`, types: x.g && x.gs.kind === "tense" ? ["시제"] : [] });
+  if (!existed && !x.sch) { const w = S.wrong.find((y) => norm(y.en) === norm(q.en)); if (w) w.natural = x.x; save(); }
 }
 const curHint = (e) => e.replace(/[A-Za-z']+/g, (w) => w[0] + "_".repeat(Math.max(1, w.length - 1)));
 function curEta() {
@@ -1843,12 +1866,12 @@ function curEta() {
 }
 function curHomeCard() {
   if (!CUR_LIST.length) return "";
-  const st = curStats(), t = curTodayLeft(), next = curNext(1)[0], unit = next ? next.unit : CUR_LIST[CUR_LIST.length - 1].unit;
+  const st = curStats(), t = curTodayLeft(), next = curNext(CUR_DAILY).find((x) => !x.sch), unit = next ? next.unit : CUR_LIST[CUR_LIST.length - 1].unit;
   const ui = next ? next.ui : (window.CURRICULUM.length - 1), inUnit = next ? CUR_LIST.filter((x) => x.ui === ui && curSt(x.id)).length : 25;
   const doneNew = curNewToday(), q = curQuota(), finished = t.left === 0;
   const testDue = curTestDue();
   return `<div class="card cur-card ${finished ? "done" : ""}">
-    <div class="row spread"><b>📘 오늘의 커리큘럼</b><button class="lnk" data-cur-map>전체 지도 ›</button></div>
+    <div class="row spread"><b>📘 오늘 수업</b><button class="lnk" data-cur-map>전체 지도 ›</button></div>
     <div class="cur-where">단원 ${ui + 1}/24 · <b>${esc(unit.t)}</b> <span class="muted">${inUnit}/25</span></div>
     <div class="cur-bar" title="전체 ${st.seen}/${st.total}"><i style="width:${(st.seen / st.total) * 100}%"></i></div>
     <div class="small muted">전체 ${st.seen}/${st.total} 훑음 · 바로 말함 ${st.pass} · 훈련 중 ${st.train} · 익힘 ${st.learned} · ${curEta()}</div>
@@ -1860,7 +1883,7 @@ function curHomeCard() {
 }
 function curBanner() {
   const t = curTodayLeft(); if (!CUR_LIST.length || t.left === 0) return "";
-  return `<button class="cur-banner" data-cur-go>📘 오늘의 커리큘럼 ${t.left}개 남음 · 이어 하기 ›</button>`;
+  return `<button class="cur-banner" data-cur-go>📘 오늘 수업 ${t.left}개 남음 · 이어 하기 ›</button>`;
 }
 function curAfterRender(tab, v) {
   if (!CUR_LIST.length) return;
@@ -1869,8 +1892,9 @@ function curAfterRender(tab, v) {
   v.querySelectorAll("[data-cur-map]").forEach((b) => (b.onclick = () => curMap()));
   v.querySelectorAll("[data-cur-test]").forEach((b) => (b.onclick = () => curTest()));
   v.querySelectorAll("[data-gram-open]").forEach((b) => (b.onclick = () => gramOpen(b.dataset.gramOpen)));
-  v.querySelectorAll("[data-cur-more]").forEach((b) => (b.onclick = () => { S.cur.extra[today()] = (S.cur.extra[today()] || 0) + 1; save(); curSession(); }));
+  v.querySelectorAll("[data-cur-more]").forEach((b) => (b.onclick = curMoreToday));
 }
+const curMoreToday = () => { S.cur.extra[today()] = (S.cur.extra[today()] || 0) + 1; save(); curSession(); };
 /** 한 번의 학습(복습 먼저, 그다음 새 표현). 표현마다: 한국어 뜻 → 🎙 영어로 말하기(음성 채점) → 정답·예문 → 모르면 훈련 2단계 */
 function curSession(queueIn, title) {
   const t = curTodayLeft();
@@ -1884,24 +1908,25 @@ function curSession(queueIn, title) {
   if (!queue.length && !queueIn && t.backlog) { S.cur.forceNew = today(); queue = [...curNext(CUR_DAILY), ...gramNext(GRAM_DAILY)].map((x) => ({ x, kind: "new" })); }
   if (!queue.length) { toast("오늘 몫은 끝났어요. +10개 더 하기로 이어갈 수 있어요"); render(); return; }
   let i = 0; const res = { ok: 0, bad: 0 };
-  openSheet(`<h2>📘 ${esc(title || "오늘의 커리큘럼")}</h2><div id="curBox"></div>`);
+  openSheet(`<h2>📘 ${esc(title || "오늘 수업")}</h2><div id="curBox"></div>`);
   const box = $("#curBox");
   const step = () => {
     if (i >= queue.length) return finish();
-    const { x, kind } = queue[i];
+    const { x, kind } = queue[i], q = curAsk(x);
     const typing = S.settings.curMode === "type", verb = typing ? "써" : "말해";
     const inBox = (id, ph) => typing ? `<textarea id="${id}" rows="2" placeholder="${ph}" autocapitalize="sentences" autocomplete="off" spellcheck="false" style="margin-bottom:6px"></textarea>` : "";
-    // 말하기면 녹음·인식, 타이핑이면 쓴 문장을 같은 방식(단어별 대조)으로 채점
+    // 말하기면 녹음·인식, 타이핑이면 쓴 문장을 같은 방식(단어별 대조)으로 채점. 학교 표현은 빈칸 부분이 맞았는지를 봄
+    const grade = (r) => { if (!r) return null; const j = x.sch && school((s) => s.judge(x, r.text)); return j ? { ...r, ...j } : { ...r, ok: r.score >= 80 }; };
     const answer = async (target, o, inId) => {
-      if (!typing) return hearSentence(target, o);
+      if (!typing) return grade(await hearSentence(target, o));
       const el = $("#" + inId), v = (el?.value || "").trim();
       if (!v) { el?.focus(); return null; }
-      return { ...wordDiff(target, v), text: v, via: "타이핑" };
+      return grade({ ...wordDiff(target, v), text: v, via: "타이핑" });
     };
-    box.innerHTML = `<div class="cur-prog"><span>${i + 1}/${queue.length}</span><span class="muted">${x.g ? `🧩 ${kind === "review" ? "문법 복습" : "오늘의 문법"} · ${esc(x.gs.name)}` : kind === "review" ? "🔁 복습" : kind === "test" ? "📝 테스트" : `단원 ${x.ui + 1} · ${esc(x.unit.t)}`}</span></div>
+    box.innerHTML = `<div class="cur-prog"><span>${i + 1}/${queue.length}</span><span class="muted">${x.g ? `🧩 ${kind === "review" ? "문법 복습" : "오늘의 문법"} · ${esc(x.gs.name)}` : kind === "review" ? "🔁 복습" : kind === "test" ? "📝 테스트" : x.sch ? `🏫 ${esc(x.unit.t)}` : `단원 ${x.ui + 1} · ${esc(x.unit.t)}`}</span></div>
       <div class="cur-mode" role="group" aria-label="답하는 방법"><button class="chip ${typing ? "" : "on"}" data-curmode="voice" aria-pressed="${!typing}">🎙 말하기</button><button class="chip ${typing ? "on" : ""}" data-curmode="type" aria-pressed="${typing}">⌨️ 타이핑</button></div>
-      <div class="cur-q"><small class="muted">${x.g ? `문장 전체를 영어로 ${verb} 보세요` : `영어로 ${verb} 보세요`}</small><b>${esc(x.k)}</b>${x.g ? `<div class="gram-rule"><span class="tag">${esc(x.gs.name)}</span> ${esc(x.gs.rule)}</div>` : ""}</div>
-      <div id="curHint" class="cur-hint" hidden>${esc(curHint(x.e))}</div>
+      <div class="cur-q"><small class="muted">${x.sch ? `빈칸을 채워 문장 전체를 ${verb} 보세요` : x.g ? `문장 전체를 영어로 ${verb} 보세요` : `영어로 ${verb} 보세요`}</small>${x.sch ? window.ETSchool.ask(x) : `<b>${esc(x.k)}</b>`}${x.g ? `<div class="gram-rule"><span class="tag">${esc(x.gs.name)}</span> ${esc(x.gs.rule)}</div>` : ""}</div>
+      <div id="curHint" class="cur-hint" hidden>${esc(curHint(q.hint))}</div>
       <div id="curOut" class="small" style="min-height:22px;margin:8px 0"></div>
       ${inBox("curIn", "영어로 써 보세요 (Enter로 확인)")}
       <div class="row" style="gap:6px"><button class="btn primary big" id="curMic" style="flex:1">${typing ? "✓ 확인" : "🎙 말하기"}</button><button class="btn" id="curHintBtn">💡 힌트</button><button class="btn" id="curIdk">모르겠어요</button></div>
@@ -1910,27 +1935,28 @@ function curSession(queueIn, title) {
     const reveal = (ok) => {
       if (settled) return; settled = true; lastOk = ok;
       prev = S.cur.items[x.id] ? JSON.parse(JSON.stringify(S.cur.items[x.id])) : null;
-      if (kind !== "test") curMark(x, ok); else if (!ok) curMark(x, false);
+      if (kind !== "test" || !ok || x.sch) curMark(x, ok);
       ok ? res.ok++ : res.bad++;
       $("#curMic").disabled = true; $("#curHintBtn").disabled = true; $("#curIdk").disabled = true; if ($("#curIn")) $("#curIn").disabled = true;
       $("#curAns").innerHTML = `${x.g ? `<div class="cur-ans ${ok ? "ok" : "bad"}"><div class="small">${ok ? "✓ 맞았어요" : "이렇게 말해요"}</div><div class="en"><b>${tappable(x.e, x.hl)}</b></div><div class="acts">${sayBtns(x.e)}</div>${x.n ? `<div class="small muted">💡 ${esc(x.n)}</div>` : ""}
           <button class="lnk small" data-gram-open="${esc(x.gkey)}">${esc(x.gs.name)} 그림·예문 전체 보기 ›</button></div>`
+        : x.sch ? `<div class="cur-ans ${ok ? "ok" : "bad"}"><div class="small">${ok ? "✓ 맞았어요" : "이렇게 말해요"}</div>${window.ETSchool.reveal(x)}</div>`
         : `<div class="cur-ans ${ok ? "ok" : "bad"}"><div class="small">${ok ? "✓ 맞았어요" : "이렇게 말해요"}</div><b>${esc(x.e)}</b>
         <div class="en" style="margin-top:6px">${tappable(x.x, x.e)}</div><div class="acts">${sayBtns(x.x)}</div>${x.n ? `<div class="small muted">💡 ${esc(x.n)}</div>` : ""}</div>`}
         ${ok || kind === "test" ? `<button class="btn primary big" id="curNext" style="width:100%;margin-top:8px">다음 ›</button>${ok && kind === "new" ? '<button class="lnk small" id="curUnsure" style="margin-top:4px">사실 헷갈렸어요 → 훈련 목록에 넣기</button>' : ""}`
         : `<div class="cur-train"><b class="small">훈련 1/2 · 예문을 듣고 따라 ${typing ? "쓰기" : "말하기"}</b><div id="curT1" class="small" style="min-height:20px"></div>
            ${inBox("curT1In", "들은 예문을 써 보세요")}
            <div class="row" style="gap:6px"><button class="btn" id="curListen">🔊 듣기</button><button class="btn primary" id="curShadow" style="flex:1">${typing ? "✓ 확인" : "🎙 따라 말하기"}</button></div>
-           <div id="curT2wrap" hidden><b class="small">훈련 2/2 · 뜻만 보고 다시 ${typing ? "쓰기" : "말하기"}: ${esc(x.k)}${x.g ? ` (${esc(x.gs.rule)})` : ""}</b><div id="curT2" class="small" style="min-height:20px"></div>${inBox("curT2In", "뜻만 보고 다시 써 보세요")}<button class="btn primary" id="curAgain" style="width:100%">${typing ? "✓ 확인" : "🎙 다시 말하기"}</button></div>
+           <div id="curT2wrap" hidden><b class="small">훈련 2/2 · 뜻만 보고 다시 ${typing ? "쓰기" : "말하기"}: ${esc(q.ko)}${x.g ? ` (${esc(x.gs.rule)})` : ""}</b><div id="curT2" class="small" style="min-height:20px"></div>${inBox("curT2In", "뜻만 보고 다시 써 보세요")}<button class="btn primary" id="curAgain" style="width:100%">${typing ? "✓ 확인" : "🎙 다시 말하기"}</button></div>
            <button class="btn" id="curNext" style="width:100%;margin-top:8px">다음 ›</button></div>`}`;
       speak(x.x);
       $("#curNext").onclick = () => { i++; step(); };
       const go2 = box.querySelector("[data-gram-open]"); if (go2) go2.onclick = () => gramOpen(go2.dataset.gramOpen);
-      const un = $("#curUnsure"); if (un) un.onclick = () => { const c = S.cur.items[x.id]; c.st = "train"; c.box = 0; c.due = addDays(today(), 1); c.at = new Date().toISOString(); curToReview(x); un.outerHTML = '<span class="small muted">훈련 목록에 넣었어요 (내일 복습)</span>'; };
+      const un = $("#curUnsure"); if (un) un.onclick = () => { const c = S.cur.items[x.id]; c.st = "train"; c.box = 0; if (x.sch) { c.o = 0; c.w = 1; } c.due = addDays(today(), 1); c.at = new Date().toISOString(); curToReview(x); un.outerHTML = '<span class="small muted">훈련 목록에 넣었어요 (내일 복습)</span>'; };
       if (!ok && kind !== "test") {
         $("#curListen").onclick = () => speak(x.x);
-        $("#curShadow").onclick = async () => { const o = $("#curT1"); const r = await answer(x.x, o, "curT1In"); if (!r) return; o.innerHTML = `<span class="tag ${r.score >= 80 ? "good" : "bad"}">${r.score}%</span>${hearHtml(r)}`; if (r.score >= 80 || ++tries >= 2) $("#curT2wrap").hidden = false; };
-        $("#curAgain").onclick = async () => { const o = $("#curT2"); const r = await answer(x.e, o, "curT2In"); if (!r) return; o.innerHTML = `<span class="tag ${r.score >= 80 ? "good" : "bad"}">${r.score}%</span> ${r.score >= 80 ? "좋아요! 내일 다시 물어볼게요." : "괜찮아요, 내일 복습에서 다시 해요."}${hearHtml(r)}`; };
+        $("#curShadow").onclick = async () => { const o = $("#curT1"); const r = await answer(x.x, o, "curT1In"); if (!r) return; o.innerHTML = `<span class="tag ${r.ok ? "good" : "bad"}">${r.score}%</span>${hearHtml(r)}`; if (r.ok || ++tries >= 2) $("#curT2wrap").hidden = false; };
+        $("#curAgain").onclick = async () => { const o = $("#curT2"); const r = await answer(q.en, o, "curT2In"); if (!r) return; o.innerHTML = `<span class="tag ${r.ok ? "good" : "bad"}">${r.score}%</span> ${r.ok ? "좋아요! 내일 다시 물어볼게요." : "괜찮아요, 내일 복습에서 다시 해요."}${hearHtml(r)}`; };
         if (typing) [["curT1In", "#curShadow"], ["curT2In", "#curAgain"]].forEach(([id, b]) => { const el = $("#" + id); if (el) el.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $(b).click(); } }; });
       }
     };
@@ -1943,15 +1969,15 @@ function curSession(queueIn, title) {
     $("#curHintBtn").onclick = () => { $("#curHint").hidden = false; };
     $("#curIdk").onclick = () => reveal(false);
     $("#curMic").onclick = async () => {
-      const o = $("#curOut"); const r = await answer(x.e, o, "curIn"); if (!r) return;
+      const o = $("#curOut"); const r = await answer(q.en, o, "curIn"); if (!r) return;
       tries++;
-      if (r.score >= 80) { o.innerHTML = `<span class="tag good">${r.score}%</span>${hearHtml(r)}`; reveal(true); return; }
+      if (r.ok) { o.innerHTML = `<span class="tag good">${r.score}%</span>${hearHtml(r)}`; reveal(true); return; }
       o.innerHTML = `<span class="tag bad">${r.score}%</span> ${tries < 2 ? (typing ? "고쳐서 한 번 더 확인해 보세요." : "한 번 더 말해 보세요.") : ""}${hearHtml(r)}<div class="row" style="gap:6px;margin-top:4px"><button class="lnk small" id="curSttOk">${typing ? "다른 표현이지만 맞게 썼어요 ✓" : "제대로 말했는데 잘못 들었어요 ✓"}</button></div>`;
       $("#curSttOk").onclick = () => {   // 음성 인식이 잘못 들은 경우: 방금 결과를 되돌리고 통과로
         if (!settled) return reveal(true);
         if (lastOk) return;
         if (prev) S.cur.items[x.id] = prev; else delete S.cur.items[x.id];
-        { const w = S.wrong.find((y) => !y.del && norm(y.en) === norm(x.e) && (y.src || "").startsWith("커리큘럼") && !(y.reps > 0) && (y.at || "").slice(0, 10) === today()); if (w) S.wrong = S.wrong.filter((y) => y.id !== w.id); save(); }   // 잘못 들은 거라 복습함에서도 뺌
+        { const w = S.wrong.find((y) => !y.del && norm(y.en) === norm(q.en) && (y.src || "").startsWith(q.src) && !(y.reps > 0) && (y.at || "").slice(0, 10) === today()); if (w) S.wrong = S.wrong.filter((y) => y.id !== w.id); save(); }   // 잘못 들은 거라 복습함에서도 뺌
         res.bad--; settled = false; reveal(true); $("#curSttOk")?.remove();
       };
       if (tries >= 2) reveal(false);
@@ -1961,10 +1987,10 @@ function curSession(queueIn, title) {
     const t2 = curTodayLeft();
     const gq = queue.filter((q) => q.x.g), gs = [...new Set(gq.map((q) => q.x.gs.name))];
     box.innerHTML = `<div class="result ok" style="text-align:center"><div class="score">${res.ok}/${queue.length}</div><p>${title ? "끝!" : "오늘 학습 끝!"} 바로 말한 표현 ${res.ok}개, 훈련한 표현 ${res.bad}개</p>${gq.length ? `<p class="small">🧩 오늘의 문법 ${gq.length}문장 · ${esc(gs.join(", "))}</p>` : ""}
-      <p class="small muted">훈련한 표현은 1·3·7·14·30일 뒤에 다시 물어봐요.${t2.left ? ` 아직 ${t2.left}개 남았어요.` : ""}</p></div>
+      <p class="small muted">훈련한 표현은 1·3·7·14·30일 뒤에 다시 물어봐요.${queue.some((y) => y.x.sch) ? " 바로 말한 학교 표현은 3일 뒤 한 번 더 확인해요." : ""}${t2.left ? ` 아직 ${t2.left}개 남았어요.` : ""}</p></div>
       <div class="row" style="gap:6px;margin-top:10px">${!queueIn && !t2.left ? '<button class="btn" id="curMore2">+10개 더</button>' : ""}<button class="btn primary big" id="curClose" style="flex:1">닫기</button></div>`;
     $("#curClose").onclick = () => { closeSheet(); render(); };
-    const m2 = $("#curMore2"); if (m2) m2.onclick = () => { S.cur.extra[today()] = (S.cur.extra[today()] || 0) + 1; save(); curSession(); };
+    const m2 = $("#curMore2"); if (m2) m2.onclick = curMoreToday;
   };
   step();
 }
@@ -1977,8 +2003,8 @@ function gramOpen(key) {
 function curRoleTargets() {
   if (!CUR_LIST.length || !S.cur) return [];
   const since = addDays(today(), -7), sh = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-  const train = CUR_LIST.filter((x) => (curSt(x.id) || {}).st === "train").sort((a, b) => (curSt(a.id).due || "").localeCompare(curSt(b.id).due || "")).slice(0, 6);
-  const recent = CUR_LIST.filter((x) => { const c = curSt(x.id); return c && c.st !== "train" && (c.first || "") > since; });
+  const train = CUR_ALL.filter((x) => (curSt(x.id) || {}).st === "train").sort((a, b) => (curSt(a.id).due || "").localeCompare(curSt(b.id).due || "")).slice(0, 6);
+  const recent = CUR_ALL.filter((x) => { const c = curSt(x.id); return c && c.st !== "train" && (c.first || "") > since; });
   const out = []; for (const x of [...sh(train), ...sh(recent)]) { if (out.length >= 3) break; if (!out.some((y) => y.id === x.id)) out.push(x); }
   return out;
 }
@@ -1993,7 +2019,7 @@ function curUses(line, phrase) {
 }
 /** 주간 테스트: 지난 7일 동안 처음 본 표현 중 20개 무작위, 틀리면 다시 훈련 */
 function curTestDue() {
-  const since = addDays(today(), -7), pool = CUR_LIST.filter((x) => { const c = curSt(x.id); return c && (c.first || "") > since && c.first < today(); });
+  const since = addDays(today(), -7), pool = CUR_ALL.filter((x) => { const c = curSt(x.id); return c && (c.first || "") > since && c.first < today(); });
   return pool.length >= 10 && (S.cur.lastTest || "") <= since ? pool : null;
 }
 function curTest() {
@@ -2003,13 +2029,14 @@ function curTest() {
   curSession(pick.map((x) => ({ x, kind: "test" })), "주간 테스트");
 }
 function curMap() {
-  const C = window.CURRICULUM || [], nx = curNext(1)[0];
-  openSheet(`<h2>📘 커리큘럼 전체 지도</h2><p class="small muted">순서대로 하루 ${CUR_DAILY}개 + 문법 ${GRAM_DAILY}문장. 바로 말한 표현은 통과, 모르는 표현은 훈련 뒤 1·3·7·14·30일 간격으로 다시 물어봐요.</p>
-    <div class="cur-gmap">${GRAM_SETS.map((g) => { const xs = GRAM_LIST.filter((x) => x.gkey === g.key), sn = xs.filter((x) => curSt(x.id)).length; return `<button class="chip ${sn === xs.length ? "on" : ""}" data-gram-open="${esc(g.key)}" title="단원 ${g.ui + 1}과 함께">${esc(g.name)} <small>${sn}/${xs.length}</small></button>`; }).join("")}</div>
+  const C = window.CURRICULUM || [], nx = curNext(CUR_DAILY).find((x) => !x.sch);
+  openSheet(`<h2>📘 생활 단원과 문법</h2><p class="small muted">${SCH_LIST.length ? `지금 학년에 맞는 단원부터 하루 새 표현 ${CUR_DAILY}개(또래 6, 생활 4) + 문법 ${GRAM_DAILY}문장.` : `순서대로 하루 ${CUR_DAILY}개 + 문법 ${GRAM_DAILY}문장.`} 바로 말한 표현은 통과, 모르는 표현은 훈련 뒤 1·3·7·14·30일 간격으로 다시 물어봐요.</p>
+    <div class="cur-gmap">${GRAM_SETS.map((g) => { const xs = GRAM_LIST.filter((x) => x.gkey === g.key), sn = xs.filter((x) => curSt(x.id)).length; return `<button class="chip ${sn === xs.length ? "on" : ""}" data-gram-open="${esc(g.key)}" title="${esc(school((s) => s.gramGrade(g.key)) || `단원 ${g.ui + 1}과 함께`)}">${esc(g.name)} <small>${sn}/${xs.length}</small></button>`; }).join("")}</div>
     <div class="cur-map">${C.map((u, ui) => { const xs = CUR_LIST.filter((x) => x.ui === ui), c = (s) => xs.filter((x) => (curSt(x.id) || {}).st === s).length, seen = xs.filter((x) => curSt(x.id)).length;
       return `<details class="cur-unit ${nx && nx.ui === ui ? "now" : ""}"><summary><span>${ui + 1}. ${esc(u.t)}</span><span class="small muted">${seen}/25${c("train") ? ` · 훈련 ${c("train")}` : ""}</span><i class="cur-bar mini"><i style="width:${(seen / 25) * 100}%"></i></i></summary>
         <ul>${xs.map((x) => { const s2 = (curSt(x.id) || {}).st; return `<li class="${s2 || "new"}"><span>${s2 === "train" ? "🔁" : s2 === "learned" ? "⭐" : s2 === "pass" ? "✓" : "·"}</span> <b>${esc(x.e)}</b> <small class="muted">${esc(x.k)}</small> <button class="act" data-say="${esc(x.x)}">🔊</button></li>`; }).join("")}</ul></details>`; }).join("")}</div>
     <p class="small muted">✓ 바로 말함 · 🔁 훈련 중 · ⭐ 익힘(30일 간격까지 통과) · · 아직 안 봄</p>`);
+  $("#sheetBody").querySelectorAll("[data-gram-open]").forEach((b) => (b.onclick = () => gramOpen(b.dataset.gramOpen)));
 }
 
 function renderHome(v) {
@@ -2483,7 +2510,7 @@ function renderTrain(v) {
       ${isTense ? (set.ko.replace(/\s/g, "") === set.name.replace(/\s/g, "") ? "" : `<p class="verb-core">${esc(set.ko)}</p>`) : `<p class="verb-core">${esc(isVerb ? "핵심 이미지: " + set.core : set.desc)}</p>`}
       ${isVerb ? `<div class="row wrap" style="margin-top:6px">${sayBtns(set.v)}<a class="act yg" href="${ygUrl(set.v)}" target="_blank" rel="noopener">▶ ${esc(set.v)} 실제 예문</a></div>` : ""}
       ${(() => { const xs = GRAM_LIST.filter((x) => x.gkey === key); if (!xs.length) return ""; const sn = xs.filter((x) => curSt(x.id)).length, tr = xs.filter((x) => (curSt(x.id) || {}).st === "train").length, g = xs[0].gs, cu = (window.CURRICULUM || [])[g.ui];
-        return `<p class="small muted" style="margin:6px 0 0">📘 오늘의 커리큘럼 연동 · ${cu && UNIT_GRAM[cu.id] && UNIT_GRAM[cu.id].includes(key) ? `단원 ${g.ui + 1}(${esc(cu.t)}) 주제와 함께 · ` : ""}${sn}/${xs.length}문장 훈련${tr ? ` · 복습 중 ${tr}` : ""}${gramToday() && gramToday().key === key ? ' · <b>오늘 커리큘럼 문법</b>' : ""}</p>`; })()}
+        return `<p class="small muted" style="margin:6px 0 0">📘 오늘 수업 연동 · ${school((s) => s.gramGrade(key)) ? `${esc(school((s) => s.gramGrade(key)))} 문법 · ` : cu && UNIT_GRAM[cu.id] && UNIT_GRAM[cu.id].includes(key) ? `단원 ${g.ui + 1}(${esc(cu.t)}) 주제와 함께 · ` : ""}${sn}/${xs.length}문장 훈련${tr ? ` · 복습 중 ${tr}` : ""}${gramToday() && gramToday().key === key ? ' · <b>오늘 배우는 문법</b>' : ""}</p>`; })()}
       <div class="visual">${visual}</div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="trQuiz" style="flex:1">✍️ 영작 퀴즈 ${items.length}문장</button><button class="btn" id="trMore">＋ AI 새 문장</button></div>
       <div id="trQ"></div>
@@ -2656,9 +2683,14 @@ function renderVault(v) {
 
 // ── 장면 게임(game.js)에 넘겨주는 것: 상태는 동기화 때 통째로 바뀌므로 항상 S 를 다시 읽게 한다 ──
 game((g) => g.init({ get S() { return S; }, save, log, today, addDays, norm, esc, toast, speak, streak, daySent, dueCount: () => dueItems().length, addWrong, shadowResult, exprMark, recordSpeak, hearSentence, hearHtml, wordDiff, hintText, tappable, todayScenario, openSheet, closeSheet, startRoleplay, newScenarioSheet, curSession, go, render }));
+// ── 원어민 학교(school.js)에 넘겨주는 것 ──
+school((s) => s.init({ get S() { return S; }, save, log, today, addDays, norm, toks, editOk, esc, toast, speak, tappable, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
+  todayLeft: () => ({ ...curTodayLeft(), doneNew: Math.min(curNewToday(), curQuota()), quota: curQuota(), doneGram: Math.min(gramNewToday(), gramQuota()), gramQuota: gramQuota(), test: !!curTestDue() }),
+  gramInfo: (key) => { const g = GRAM_SETS.find((x) => x.key === key), xs = GRAM_LIST.filter((x) => x.gkey === key); return g && { name: g.name, seen: xs.filter((x) => curSt(x.id)).length, n: xs.length }; },
+  openMono: (id) => { S.done["mpick:" + today()] = id; monoStep = "listen"; monoLast = null; save(); go("mono"); } }));
 
 // ── 시작 ────────────────────────────────────────────────
-window.addEventListener("hashchange", () => S && go(location.hash.slice(1)));
+window.addEventListener("hashchange", () => { if (!S) return; if (!$("#sheet").hidden) closeSheet(); go(location.hash.slice(1)); });   // 뒤로 가기를 누르면 열린 창도 닫음
 $("#loginForm").onsubmit = (e) => {
   e.preventDefault();
   const c = $("#codeInput").value.trim();

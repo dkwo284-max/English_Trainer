@@ -229,6 +229,10 @@ JSON: {"items":[{"en":"the learner's sentence exactly as given","ko":"...","gram
 - "base": if "${word}" is part of a phrasal verb, idiom or set phrase in this sentence, that phrase in dictionary form (e.g. "look after", "under the weather"); otherwise "".
 - "baseKo": short Korean meaning of "base", or "".
 - "sentKo": natural, fluent Korean meaning of the whole sentence (구어 해요체).
+Before answering, put your "ko" back into the sentence and check that it really makes sense there; never give a meaning the word does not have.
+Examples: "turning" in "He's turning five next month." → {"ko":"(몇 살이) 되다","lemma":"turn","base":"","baseKo":"","sentKo":"다음 달에 다섯 살이 돼요."}
+"grab" in "Could I grab a large flat white?" → {"ko":"(간단히) 사다, 주문하다","lemma":"grab","base":"","baseKo":"","sentKo":"플랫화이트 큰 걸로 한 잔 주시겠어요?"}
+"running" in "We're running out of milk." → {"ko":"(다) 떨어져 가다","lemma":"run","base":"run out of","baseKo":"다 떨어지다","sentKo":"우유가 다 떨어져 가요."}
 JSON: {"ko":"...","lemma":"...","base":"...","baseKo":"...","sentKo":"..."}`,
 
   word: ({ word }) => `Explain the English word or phrase "${word}" for a Korean adult learner living in Auckland.
@@ -285,7 +289,7 @@ async function callGemini(env, prompt, task) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYS }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
+            generationConfig: { temperature: task === "gloss" ? 0.2 : 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
           }),
         });
       } catch { lastErr = "시간 초과"; break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
@@ -393,6 +397,15 @@ async function callAI0(env, prompt, task, engine) {
     if (!runs.length) throw new Error("AI 설정 없음");
     try { return await Promise.any(runs); } catch (e) { throw new Error((e.errors || []).map((x) => x.message).join(" / ") || "AI 실패"); }
   }
+  if (task === "gloss") {   // 문장 속 뜻: 단어장에 남는 것이라 빠른 것보다 맞는 것이 먼저. Gemini 를 기다리고, 4초 안에 답이 없거나 실패하면 Llama 70B 도 부른다(작은 모델은 엉뚱한 뜻을 줘서 쓰지 않음)
+    const gem = env.GEMINI_API_KEY
+      ? callGemini(env, prompt, task).then((r) => { if (!VALID.gloss(r) || hasBad(r)) throw new Error("내용 부족·깨짐"); return tag("gemini")(r); })
+      : Promise.reject(new Error("Gemini 키 없음"));
+    if (!env.AI) return await gem;
+    let timer; const wait = new Promise((res) => { timer = setTimeout(res, 4000); });
+    const backup = Promise.race([wait, gem.then(() => new Promise(() => {}), () => {})]).then(() => callCF(env, prompt, task, CF_BEST).then(tag("llama70b")));
+    try { return await Promise.any([gem, backup]); } catch (e) { throw new Error((e.errors || [e]).map((x) => x.message).join(" / ") || "AI 실패"); } finally { clearTimeout(timer); }
+  }
   if (!FAST_TASKS.has(task)) {
     // 긴 생성(대화·영작 세트): Gemini 가 주 경로. Gemini 가 실패하거나 12초 안에 답이 없으면 Cloudflare(Llama 70B)로 백업을 시작해 먼저 온 유효한 답을 쓴다.
     const long = { maxTokens: 4000, timeout: 40000 };
@@ -445,7 +458,7 @@ async function handleAI(request, env) {
   const engine = body.engine === "best" ? "best" : "fast";
   const wbase = body.task === "word" ? String(body.word || "").toLowerCase().trim().slice(0, 60) : "";
   // 문장 속 뜻(gloss)은 앱에 들어 있는 문장(pub)일 때만 문장의 해시로 저장. 사용자가 말하거나 쓴 문장은 저장하지 않음
-  const gkey = body.task === "gloss" && body.pub === true ? "gl1:" + (await sha(`${String(body.word || "").toLowerCase().trim()}|${body.sent || ""}`)) : "";
+  const gkey = body.task === "gloss" && body.pub === true ? "gl2:" + (await sha(`${String(body.word || "").toLowerCase().trim()}|${body.sent || ""}`)) : "";
   const wkey = wbase ? `wc2:${engine}:${wbase}` : gkey;
   if (wbase && env.STORE) {
     const hit = (await env.STORE.get(`wc2:best:${wbase}`)) || (engine === "fast" ? await env.STORE.get(`wc2:fast:${wbase}`) : null);
@@ -477,7 +490,7 @@ async function handleAI(request, env) {
     }) };
     if (body.task === "drill" && body.kind === "tense") result = { ...result, items: (result.items || []).filter((it) => it.en && it.ko && (!it.hl || it.en.toLowerCase().includes(String(it.hl).toLowerCase()))) };
     if (engine === "best" && result) result._best = true;
-    if (wkey && env.STORE && result && result.ko) await env.STORE.put(wkey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 90 });
+    if (wkey && env.STORE && result && result.ko && (!gkey || result._via === "gemini")) await env.STORE.put(wkey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 90 });
     return json({ result });
   } catch (e) {
     return json({ error: `AI가 잠시 바쁩니다 (${e.message}). 잠시 후 다시 시도해 주세요` }, 502);

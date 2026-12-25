@@ -2,15 +2,17 @@
 
 /* ── 그림: 표정·말하기·손 흔들기 ───────────────────────── */
 .scn-svg, .propicon, .mehead, .ava { display: block; width: 100%; height: 100%; }
-.npc :is(.e-happy, .e-wide, .b-up, .b-worry, .m-happy, .m-o, .m-wow, .m-talk, .arm-wave) { display: none; }
-.npc:is([data-mood="happy"], [data-mood="joy"], [data-mood="puzzled"], [data-mood="wow"]) .m-n { display: none; }
+.npc :is(.e-happy, .e-wide, .b-up, .b-worry, .b-mad, .m-happy, .m-o, .m-wow, .m-sad, .m-talk, .tear, .arm-wave) { display: none; }
+.npc:is([data-mood="happy"], [data-mood="joy"], [data-mood="puzzled"], [data-mood="wow"], [data-mood="mad"], [data-mood="sad"]) .m-n { display: none; }
 .npc:is([data-mood="happy"], [data-mood="joy"]) .m-happy { display: inline; }
 .npc:is([data-mood="joy"], [data-mood="wow"]) :is(.e-open, .b-n) { display: none; }
 .npc[data-mood="joy"] :is(.e-happy, .b-up) { display: inline; }
 .npc[data-mood="wow"] :is(.e-wide, .b-up, .m-wow) { display: inline; }
 .npc[data-mood="puzzled"] .b-n { display: none; }
 .npc[data-mood="puzzled"] :is(.b-worry, .m-o) { display: inline; }
-.npc[data-talk="1"] :is(.m-n, .m-happy, .m-o, .m-wow) { display: none; }
+.npc:is([data-mood="mad"], [data-mood="sad"]) .b-n { display: none; }
+.npc[data-mood="mad"] :is(.b-mad, .m-sad), .npc[data-mood="sad"] :is(.b-worry, .m-sad, .tear) { display: inline; }
+.npc[data-talk="1"] :is(.m-n, .m-happy, .m-o, .m-wow, .m-sad) { display: none; }
 .npc[data-talk="1"] .m-talk { display: inline; }
 .npc[data-wave="1"] .arm-h { display: none; }
 .npc[data-wave="1"] .arm-wave { display: inline; }
@@ -90,7 +92,7 @@ html.gm-on, html.gm-on body { overflow: hidden; }
 .gm-say.mine { background: #0f766e; color: #fff; border-radius: 18px 18px 18px 4px; }
 .gm-say.mine .key { background: #ffe08a; color: #2b2200; } .gm-say.mine .w:active { background: rgba(255, 255, 255, .25); }
 .gm-say-b { display: flex; gap: 6px; margin-top: 4px; }
-.gm-say-b button { border: 0; border-radius: 999px; background: rgba(15, 118, 110, .12); color: inherit; min-height: 30px; padding: 2px 11px; font-size: 13px; cursor: pointer; }
+.gm-say-b button { border: 0; border-radius: 999px; background: rgba(15, 118, 110, .12); color: inherit; min-height: 30px; padding: 2px 11px; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .gm-say.mine .gm-say-b button { background: rgba(255, 255, 255, .2); }
 .gm-say .w { animation: gm-word .2s both; animation-delay: calc(var(--i, 0) * 45ms); }
 .gm-ears { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
@@ -230,7 +232,7 @@ html.gm-on, html.gm-on body { overflow: hidden; }
 /* 낮은 화면(주소창이 보이는 휴대폰 브라우저 등) */
 @media (max-height: 740px) and (max-width: 899px) and (orientation: portrait) {
   .gm-scene { height: clamp(226px, 42dvh, 440px); }
-  .gm-say { font-size: 15px; line-height: 1.38; padding: 8px 11px 9px; }
+  .gm-say { min-width: min(204px, 61%); font-size: 15px; line-height: 1.38; padding: 8px 11px 9px; }
   .gm-say-b { position: absolute; right: 8px; bottom: -19px; margin: 0; } .gm-say-b button { background: #e3f3f0; box-shadow: 0 1px 5px rgba(10, 25, 30, .28); font-size: 12.5px; padding: 1px 10px; } .gm-say.mine .gm-say-b button { background: #0a5852; }
   .gm-props { bottom: 48px; } .gm-prop { --pw: 86px; } .gm-props.two .gm-prop { --pw: 76px; } .gm-props.three .gm-prop { --pw: 64px; } .gm-prop .lb { font-size: 12px; padding: 1px 8px 2px; }
   .gm-name { bottom: 50px; } .gm-sub { font-size: 14px; line-height: 1.35; padding: 16px 12px 8px; }

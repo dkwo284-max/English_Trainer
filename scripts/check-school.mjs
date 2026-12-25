@@ -1,10 +1,10 @@
 /* 원어민 학교 데이터 점검: node scripts/check-school.mjs
- *  - 16학년 × 4단원 × 10표현, 예문의 [ ] 1쌍, 표현 중복, 기존 생활 단원과 중복, 대화·문제 형식, 연결한 단원·장면·독백·문법 id 를 확인 */
+ *  - 16학년 × 4단원 × 10표현, 예문의 [ ] 1쌍, 표현 중복, 기존 생활 단원과 중복, 대화·문제 형식, 연결한 단원·장면·독백·문법 id 를 확인
+ *  - 그림(schoolpics.js): 단원마다 장소와 그림 10칸, 없는 소품·장소·표정·사람, 한 단원에서 같은 그림이 두 번 나오는지 */
 import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { fileURLToPath } from "node:url";
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "data"), ctx = { window: {} };
-vm.createContext(ctx);
-for (const f of ["school", "curriculum", "scenarios", "monologues", "drills", "tenses"]) vm.runInContext(fs.readFileSync(path.join(root, f + ".js"), "utf8"), ctx);
-const { SCHOOL, CURRICULUM, SCENARIOS, MONOLOGUES, VERBS, FORMS, TENSES } = ctx.window, bad = [], say = (m) => bad.push(m);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public"), ctx = vm.createContext({ console }); ctx.window = ctx;
+for (const f of ["data/school", "data/curriculum", "data/scenarios", "data/monologues", "data/drills", "data/tenses", "data/schoolpics", "assets/scene", "assets/campusprops", "assets/campus"]) vm.runInContext(fs.readFileSync(path.join(root, f + ".js"), "utf8"), ctx, { filename: f + ".js" });
+const { SCHOOL, CURRICULUM, SCENARIOS, MONOLOGUES, VERBS, FORMS, TENSES, SCHOOLPICS, ETScene, ETCampus } = ctx.window, bad = [], say = (m) => bad.push(m);
 const norm = (s) => s.toLowerCase().replace(/[^a-z' ]/g, "").replace(/\s+/g, " ").trim();
 const want = ["e1", "e2", "e3", "e4", "e5", "e6", "m1", "m2", "m3", "h1", "h2", "h3", "c1", "c2", "c3", "c4"];
 if (SCHOOL.map((g) => g.id).join() !== want.join()) say("학년 순서가 다름");
@@ -34,5 +34,22 @@ for (const [k, all] of [["life", CURRICULUM.map((u) => u.id)], ["sc", SCENARIOS.
   for (const x of all) if (c[x] !== 1) say(`${k} ${x}: ${c[x] || 0}번 연결(한 번이어야 함)`);
   for (const x of used[k]) if (!all.includes(x)) say(`${k} ${x}: 없는 id`);
 }
+// 그림: "소품[:글자][ + 소품]|표정[|말하는 사람]"
+const props = new Set(ETScene.props), places = new Set(ETScene.places), moods = ["n", "happy", "joy", "puzzled", "wow", "mad", "sad"], person = (k) => !!ETScene.person(k); let pics = 0;
+for (const g of SCHOOL) {
+  const m = SCHOOLPICS[g.id]; if (!m) { say(`${g.id}: 그림이 없음`); continue; }
+  if (!places.has(m.talk)) say(`${g.id}: 대화 장소 ${m.talk}`);
+  for (const k of [...ETCampus.friends(g.id), ...ETCampus.talkers(g.id)]) if (!person(k)) say(`${g.id}: 없는 사람 ${k}`);
+  g.units.forEach((u, ui) => {
+    const at = `${g.id}${"abcd"[ui]}`, [place, list = []] = m["abcd"[ui]] || [], same = new Set();
+    if (!places.has(place)) say(`${at}: 없는 장소 ${place}`); if (list.length !== u.items.length) say(`${at}: 그림 ${list.length}칸(표현 ${u.items.length}개)`);
+    list.forEach((c, i) => {
+      const [p, mood, who] = c.split("|"), w = `${at} ${i + 1}번 그림 “${c}”`; pics++;
+      for (const x of p.split(" + ")) { const id = x.split(":")[0]; if (!props.has(id)) say(`${w}: 없는 소품 ${id}`); else if (!ETScene.propIcon(x).includes("<svg")) say(`${w}: 그림이 안 그려짐`); }
+      if (!moods.includes(mood)) say(`${w}: 없는 표정 ${mood}`); if (who && !person(who)) say(`${w}: 없는 사람 ${who}`);
+      if (same.has(p)) say(`${w}: 같은 단원에 같은 그림`); same.add(p);
+    });
+  });
+}
 if (bad.length) { console.error(bad.join("\n") + `\n문제 ${bad.length}개`); process.exit(1); }
-console.log(`학교 데이터 확인: 학년 ${SCHOOL.length} · 표현 ${n} · 대화 ${SCHOOL.length}편, 문제 없음`);
+console.log(`학교 데이터 확인: 학년 ${SCHOOL.length} · 표현 ${n} · 대화 ${SCHOOL.length}편 · 그림 ${pics}칸, 문제 없음`);

@@ -75,6 +75,7 @@ const HAIR = {
   pony: (c) => [P("M34 -150 C92 -168 100 -96 74 -44 C72 -80 60 -108 34 -122 Z", c), P("M-53 -96 C-58 -150 -28 -166 2 -166 C32 -166 58 -148 53 -96 C46 -124 22 -138 -8 -136 C-32 -130 -46 -116 -53 -96 Z", c)],
   curly: (c) => [[[-52, -86, 24], [52, -86, 24], [-60, -116, 24], [60, -116, 24], [-46, -146, 25], [46, -146, 25], [-18, -166, 26], [18, -166, 26]].map(([x, y, r]) => C(x, y, r, c)).join(""), [[-34, -138, 16], [-10, -146, 17], [16, -146, 17], [38, -136, 15]].map(([x, y, r]) => C(x, y, r, c)).join("")],
   cap: (c, k = "#27476b") => [P("M-52 -100 L-54 -70 L-44 -74 Z M52 -100 L54 -70 L44 -74 Z", c), P("M-55 -112 C-56 -164 -28 -174 0 -174 C30 -174 56 -162 55 -112 Z", k) + P("M-8 -117 C30 -128 80 -120 92 -106 C72 -98 26 -102 -8 -106 Z", k) + P("M-8 -112 C30 -118 76 -112 92 -106 C72 -98 26 -102 -8 -106 Z", "#000", 'opacity=".2"')],
+  grad: (c) => [HAIR.long(c)[0], HAIR.long(c)[1] + P("M-50 -122 V-150 C-30 -166 30 -166 50 -150 V-122 C30 -136 -30 -136 -50 -122 Z", "#1c222b") + P("M0 -196 L92 -160 L0 -128 L-92 -160 Z", "#2b333f") + P("M0 -196 L92 -160 L0 -128 Z", "#000", 'opacity=".16"') + L("M0 -162 C34 -158 58 -150 62 -138 V-112", "#f2b33d", 5) + R(55, -114, 14, 24, "#f2b33d", 3)],
   beanie: (c, k = "#d99b2b") => [P("M-54 -104 L-56 -66 L-44 -72 Z M54 -104 L56 -66 L44 -72 Z", c), P("M-56 -114 C-60 -168 -28 -182 0 -182 C28 -182 60 -168 56 -114 Z", k) + times(5, (i) => L(`M${-36 + i * 18} -172 C${-40 + i * 20} -150 ${-40 + i * 20} -140 ${-40 + i * 20} -122`, "#000", 2.5, 'opacity=".13"')) + R(-60, -126, 120, 22, k, 9) + R(-60, -126, 120, 22, "#000", 9, 'opacity=".12"')],
   hijab: (c, k = "#2d4a6b") => [P("M-64 -96 C-68 -168 -30 -180 0 -180 C30 -180 68 -168 64 -96 C68 -34 72 0 60 26 C30 40 -30 40 -60 26 C-72 0 -68 -34 -64 -96 Z", k), P("M-62 -96 C-64 -164 -28 -176 0 -176 C28 -176 62 -164 62 -96 C62 -46 40 -12 0 2 C-40 -12 -62 -46 -62 -96 Z M-42 -92 C-42 -50 -22 -34 0 -34 C22 -34 42 -50 42 -92 C42 -122 24 -134 0 -134 C-24 -134 -42 -122 -42 -92 Z", k, 'fill-rule="evenodd"') + L("M-44 -40 C-20 0 24 8 48 24", "#fff", 3, 'opacity=".16"')],
 };
@@ -101,10 +102,10 @@ const ACC = {
 function face(o) {
   const hb = o.browC || o.hairC || dark, lip = o.beard ? "#f6c9b4" : "#8a3f3a", ey = (x) => `<g class="eye">${E(x, -93, 5.6, 7.6, dark)}${C(x + 2, -96, 2, "#fff")}</g>`;
   return `<g class="e-open">${ey(-19)}${ey(19)}</g><g class="e-happy">${L("M-28 -90 Q-19 -102 -10 -90 M10 -90 Q19 -102 28 -90", dark, 4.6)}</g><g class="e-wide">${E(-19, -94, 10, 11, "#fff")}${E(19, -94, 10, 11, "#fff")}${C(-19, -93, 5.4, dark)}${C(19, -93, 5.4, dark)}</g>`
-    + `<g class="b-n">${L("M-29 -112 Q-19 -118 -9 -112 M9 -112 Q19 -118 29 -112", hb, 4.6)}</g><g class="b-up">${L("M-29 -118 Q-19 -127 -9 -119 M9 -119 Q19 -127 29 -118", hb, 4.6)}</g><g class="b-worry">${L("M-29 -110 Q-20 -114 -9 -120 M9 -120 Q20 -114 29 -110", hb, 4.6)}</g>`
-    + (o.lash ? L("M-26 -98 l-5 -4 M26 -98 l5 -4", dark, 3) : "")
+    + `<g class="b-n">${L("M-29 -112 Q-19 -118 -9 -112 M9 -112 Q19 -118 29 -112", hb, 4.6)}</g><g class="b-up">${L("M-29 -118 Q-19 -127 -9 -119 M9 -119 Q19 -127 29 -118", hb, 4.6)}</g><g class="b-worry">${L("M-29 -110 Q-20 -114 -9 -120 M9 -120 Q20 -114 29 -110", hb, 4.6)}</g><g class="b-mad">${L("M-30 -121 Q-19 -117 -8 -108 M8 -108 Q19 -117 30 -121", hb, 5)}</g>`
+    + (o.lash ? L("M-26 -98 l-5 -4 M26 -98 l5 -4", dark, 3) : "") + `<g class="tear">${P("M-30 -80 c8 11 8 18 0 18 c-8 0 -8 -7 0 -18 Z", "#5fb4e6")}</g>`
     + L("M-1 -88 Q6 -78 -1 -75", "#000", 3, 'opacity=".22"')
-    + `<g class="mouth"><g class="m-n">${L("M-13 -58 Q0 -48 13 -58", lip, 4.4)}</g><g class="m-happy">${P("M-19 -62 Q0 -58 19 -62 Q14 -38 0 -38 Q-14 -38 -19 -62 Z", "#7d2f2f")}${P("M-16 -61 Q0 -57 16 -61 L13 -53 Q0 -50 -13 -53 Z", "#fff")}</g><g class="m-o">${L("M-12 -54 Q-6 -61 0 -54 T12 -54", lip, 4.4)}</g><g class="m-wow">${E(0, -53, 8, 10, "#7d2f2f")}</g><g class="m-talk">${E(0, -54, 11, 9, "#7d2f2f")}${E(0, -49, 7, 3.4, "#e07b76")}</g></g>`
+    + `<g class="mouth"><g class="m-n">${L("M-13 -58 Q0 -48 13 -58", lip, 4.4)}</g><g class="m-happy">${P("M-19 -62 Q0 -58 19 -62 Q14 -38 0 -38 Q-14 -38 -19 -62 Z", "#7d2f2f")}${P("M-16 -61 Q0 -57 16 -61 L13 -53 Q0 -50 -13 -53 Z", "#fff")}</g><g class="m-o">${L("M-12 -54 Q-6 -61 0 -54 T12 -54", lip, 4.4)}</g><g class="m-wow">${E(0, -53, 8, 10, "#7d2f2f")}</g><g class="m-sad">${L("M-13 -49 Q0 -61 13 -49", lip, 4.6)}</g><g class="m-talk">${E(0, -54, 11, 9, "#7d2f2f")}${E(0, -49, 7, 3.4, "#e07b76")}</g></g>`
     + (o.glasses ? `<g fill="none" stroke="${o.glasses === true ? "#38424a" : o.glasses}" stroke-width="4"><rect x="-34" y="-106" width="29" height="25" rx="10"/><rect x="5" y="-106" width="29" height="25" rx="10"/><path d="M-5 -97 Q0 -101 5 -97 M-34 -98 L-49 -102 M34 -98 L49 -102"/></g>` : "");
 }
 /** 상대 인물(허리 위). o: skin, hair, hairC, hat, top, out(옷 모양), acc[], beard, glasses */
@@ -114,26 +115,42 @@ function person(o, a = "") {
   const arm = (k, op) => L(`M${76 * k} 58 C${108 * k} 96 ${110 * k} 146 ${62 * k} 178`, sl, 38) + L(`M${76 * k} 58 C${108 * k} 96 ${110 * k} 146 ${62 * k} 178`, "#000", 38, `opacity="${op}"`) + E(48 * k, 184, 21, 15, o.skin);
   const wave = `<g class="arm-wave"><g transform="scale(-1 1)">${L("M78 60 C116 46 138 14 134 -28", sl, 36)}${G("translate(134 -52)", C(0, 0, 19, o.skin) + L("M-11 -10 L-16 -28 M-3 -15 L-4 -35 M8 -14 L10 -33 M15 -6 L23 -22", o.skin, 8.5))}</g></g>`;
   const beard = o.beard ? P("M-49 -86 C-49 -36 -24 -20 0 -20 C24 -20 49 -36 49 -86 C42 -66 28 -70 14 -70 Q0 -74 -14 -70 C-28 -70 -42 -66 -49 -86 Z", o.beardC || o.hairC || dark) : "";
-  return `<g class="npc" ${a}><g class="sway"><g class="hairback">${G(HEAD, hb)}</g>` + P("M-88 236 H88 L82 372 H-82 Z", o.leg || "#34435a")
+  const W = (x) => (o.slim ? G("scale(.86 .97)", x) : x);
+  return `<g class="npc" ${a}><g class="sway"><g class="hairback">${G(HEAD, hb)}</g>` + W(P("M-88 236 H88 L82 372 H-82 Z", o.leg || "#34435a")
     + P("M-94 250 L-94 90 C-94 42 -76 20 -42 9 L-22 2 H22 L42 9 C76 20 94 42 94 90 L94 250 Z", o.top) + P("M42 9 C76 20 94 42 94 90 L94 250 H60 C72 160 66 60 28 5 Z", "#000", 'opacity=".09"')
     + P("M-20 -44 H20 V4 Q0 24 -20 4 Z", o.skin) + P("M-20 -32 Q0 -14 20 -32 V-18 Q0 2 -20 -18 Z", "#000", 'opacity=".13"')
-    + (OUT[o.out] || OUT.tee)(o) + (o.acc || []).filter((k) => k !== "headset").map((k) => (ACC[k] ? ACC[k](o) : "")).join("")
+    + (OUT[o.out] || OUT.tee)(o) + (o.acc || []).filter((k) => k !== "headset").map((k) => (ACC[k] ? ACC[k](o) : "")).join(""))
     + `<g class="head">` + G(HEAD, (o.hair === "hijab" ? "" : C(-51, -84, 11, o.skin) + C(51, -84, 11, o.skin) + C(-51, -84, 6, "#000", 'opacity=".12"') + C(51, -84, 6, "#000", 'opacity=".12"'))
       + P("M-51 -100 C-51 -142 -28 -154 0 -154 C28 -154 51 -142 51 -100 L49 -76 C45 -46 22 -30 0 -30 C-22 -30 -45 -46 -49 -76 Z", o.skin) + P("M22 -150 C40 -142 51 -128 51 -100 L49 -76 C45 -46 22 -30 0 -30 C30 -44 40 -80 22 -150 Z", "#000", 'opacity=".06"')
       + E(-31, -70, 10, 6, "#ef7b6c", 'opacity=".32"') + E(31, -70, 10, 6, "#ef7b6c", 'opacity=".32"') + beard + face(o) + hf + ((o.acc || []).includes("headset") ? ACC.headset() : "")) + "</g>"
-    + `<g class="arm-h">${arm(-1, ".07")}</g><g class="arm-r">${arm(1, ".11")}</g>${wave}</g></g>`;
+    + W(`<g class="arm-h">${arm(-1, ".07")}</g><g class="arm-r">${arm(1, ".11")}</g>${wave}`) + "</g></g>";
 }
+/** 아이 머리 모양: [머리 뒤, 머리 앞] */
+const bangs = (c) => P("M-47 -164 C-50 -212 -20 -216 0 -216 C20 -216 50 -212 47 -164 C38 -186 20 -194 0 -188 C-20 -194 -38 -186 -47 -164 Z", c);
+const KHAIR = {
+  tails: (c) => [C(-50, -168, 17, c) + C(50, -168, 17, c) + C(-60, -146, 12, c) + C(60, -146, 12, c), bangs(c)],
+  long: (c) => [P("M-46 -170 C-52 -220 52 -220 46 -170 L50 -116 H-50 Z", c), bangs(c)],
+  bob: (c) => [P("M-54 -160 C-60 -222 60 -222 54 -160 L57 -126 C50 -112 38 -114 34 -124 H-34 C-38 -114 -50 -112 -57 -126 Z", c), bangs(c)],
+  pony: (c) => [P("M28 -204 C80 -216 86 -160 64 -122 C62 -150 52 -170 28 -180 Z", c), bangs(c)],
+  bun: (c) => [C(0, -220, 18, c), bangs(c)],
+  curly: (c) => [[[-46, -148, 16], [46, -148, 16], [-51, -174, 18], [51, -174, 18], [-37, -199, 19], [37, -199, 19], [-13, -211, 20], [15, -211, 20]].map(([x, y, r]) => C(x, y, r, c)).join(""), [[-30, -194, 13], [-9, -201, 14], [14, -201, 14], [33, -193, 12]].map(([x, y, r]) => C(x, y, r, c)).join("")],
+  crop: (c) => ["", P("M-47 -166 C-52 -212 -24 -215 0 -215 C24 -215 52 -212 47 -166 C44 -184 34 -194 22 -196 L-22 -196 C-34 -194 -44 -184 -47 -166 Z", c)],
+  cap: (c, k = "#27476b") => [P("M-48 -170 L-50 -146 L-41 -150 Z M48 -170 L50 -146 L41 -150 Z", c), P("M-50 -174 C-52 -217 -26 -223 0 -223 C26 -223 52 -217 50 -174 Z", k) + P("M-8 -179 C30 -189 72 -183 82 -171 C62 -163 22 -167 -8 -171 Z", k) + P("M-8 -174 C30 -181 70 -177 82 -171 C62 -163 22 -167 -8 -171 Z", "#000", 'opacity=".2"')],
+  sunhat: (c, k = "#2f6fa8") => [P("M-47 -170 C-52 -140 -48 -126 -42 -124 L-38 -150 Z M47 -170 C52 -140 48 -126 42 -124 L38 -150 Z", c), P("M-41 -184 C-42 -226 42 -226 41 -184 Z", k) + E(0, -183, 67, 12, k) + E(0, -181, 60, 8, "#000", 'opacity=".12"') + R(-41, -196, 82, 8, "#fff", 0, 'opacity=".55"')],
+  hijab: (c, k = "#2d5a78") => [P("M-55 -160 C-60 -222 60 -222 55 -160 C60 -112 50 -94 38 -92 H-38 C-50 -94 -60 -112 -55 -160 Z", k), P("M-53 -162 C-56 -216 -24 -220 0 -220 C24 -220 56 -216 53 -162 C53 -128 32 -108 0 -106 C-32 -108 -53 -128 -53 -162 Z M-40 -160 C-40 -130 -20 -119 0 -119 C20 -119 40 -130 40 -160 C40 -188 24 -196 0 -196 C-24 -196 -40 -188 -40 -160 Z", k, 'fill-rule="evenodd"')],
+  short: (c) => ["", P("M-48 -164 C-54 -214 -20 -220 4 -218 C34 -218 54 -204 48 -164 C44 -178 36 -186 26 -188 C8 -182 -18 -182 -34 -190 C-42 -184 -46 -174 -48 -164 Z", c)],
+};
 /** 아이(전신, 발끝이 0,0) */
 function kid(o, a = "") {
-  const back = o.hair === "tails" ? C(-50, -168, 17, o.hairC) + C(50, -168, 17, o.hairC) + C(-60, -146, 12, o.hairC) + C(60, -146, 12, o.hairC) : o.hair === "long" ? P("M-46 -170 C-52 -220 52 -220 46 -170 L50 -116 H-50 Z", o.hairC) : "";
+  const [back, front] = (KHAIR[o.hair] || KHAIR.short)(o.hairC, o.hat);
   return `<g class="kid npc" ${a}><g class="sway">` + back + R(-22, -48, 18, 44, o.leg || o.skin, 6) + R(4, -48, 18, 44, o.leg || o.skin, 6) + P("M-28 0 V-9 Q-14 -17 -1 -9 V0 Z M1 0 V-9 Q14 -17 28 -9 V0 Z", o.shoe || "#e2574c")
     + (o.plaster ? G("translate(-13 -34) rotate(-18)", R(-11, -5, 22, 10, "#f2c9a0", 4) + R(-4, -5, 8, 10, "#fff")) : "")
-    + (o.dress ? P("M-26 -116 H26 L42 -40 Q0 -28 -42 -40 Z", o.top) : P("M-30 -112 Q0 -122 30 -112 L32 -44 H-32 Z", o.top)) + L("M-28 -102 C-46 -88 -48 -72 -44 -58", o.top, 17) + C(-44, -54, 9, o.skin)
+    + (o.dress ? P("M-26 -116 H26 L42 -40 Q0 -28 -42 -40 Z", o.top) : P("M-30 -112 Q0 -122 30 -112 L32 -44 H-32 Z", o.top)) + (o.trim ? P("M-17 -117 L0 -98 L17 -117 L25 -113 L0 -84 L-25 -113 Z", o.trim) : "") + L("M-28 -102 C-46 -88 -48 -72 -44 -58", o.top, 17) + C(-44, -54, 9, o.skin)
     + `<g class="arm-h">${L("M28 -102 C46 -88 48 -72 44 -58", o.top, 17)}${C(44, -54, 9, o.skin)}</g><g class="arm-wave">${L("M28 -102 C48 -108 58 -124 58 -142", o.top, 17)}${C(58, -150, 11, o.skin)}</g>`
     + `<g class="head">` + E(0, -162, 47, 45, o.skin) + E(-27, -148, 9, 5.5, "#ef7b6c", 'opacity=".4"') + E(27, -148, 9, 5.5, "#ef7b6c", 'opacity=".4"')
-    + `<g class="e-open"><g class="eye">${E(-17, -162, 4.8, 6.4, dark)}${E(17, -162, 4.8, 6.4, dark)}</g></g><g class="e-happy">${L("M-24 -160 Q-17 -169 -10 -160 M10 -160 Q17 -169 24 -160", dark, 4)}</g><g class="e-wide">${C(-17, -162, 7, dark)}${C(17, -162, 7, dark)}</g>`
-    + `<g class="mouth"><g class="m-n">${L("M-9 -140 Q0 -132 9 -140", "#8a3f3a", 4)}</g><g class="m-happy">${P("M-11 -142 Q0 -139 11 -142 Q8 -126 0 -126 Q-8 -126 -11 -142 Z", "#7d2f2f")}</g><g class="m-o">${L("M-7 -136 Q0 -141 7 -136", "#8a3f3a", 4)}</g><g class="m-wow">${E(0, -136, 5, 7, "#7d2f2f")}</g><g class="m-talk">${E(0, -137, 7, 6, "#7d2f2f")}</g></g>`
-    + (o.hair === "tails" || o.hair === "long" ? P("M-47 -164 C-50 -212 -20 -216 0 -216 C20 -216 50 -212 47 -164 C38 -186 20 -194 0 -188 C-20 -194 -38 -186 -47 -164 Z", o.hairC) : P("M-48 -164 C-54 -214 -20 -220 4 -218 C34 -218 54 -204 48 -164 C44 -178 36 -186 26 -188 C8 -182 -18 -182 -34 -190 C-42 -184 -46 -174 -48 -164 Z", o.hairC))
+    + `<g class="e-open"><g class="eye">${E(-17, -162, 4.8, 6.4, dark)}${E(17, -162, 4.8, 6.4, dark)}</g></g><g class="e-happy">${L("M-24 -160 Q-17 -169 -10 -160 M10 -160 Q17 -169 24 -160", dark, 4)}</g><g class="e-wide">${C(-17, -162, 7, dark)}${C(17, -162, 7, dark)}</g><g class="b-worry">${L("M-26 -173 Q-18 -177 -9 -181 M9 -181 Q18 -177 26 -173", dark, 3.6)}</g><g class="b-mad">${L("M-27 -180 Q-17 -177 -8 -170 M8 -170 Q17 -177 27 -180", dark, 4.4)}</g><g class="tear">${P("M-27 -152 c7 10 7 16 0 16 c-7 0 -7 -6 0 -16 Z", "#5fb4e6")}</g>`
+    + `<g class="mouth"><g class="m-n">${L("M-9 -140 Q0 -132 9 -140", "#8a3f3a", 4)}</g><g class="m-happy">${P("M-11 -142 Q0 -139 11 -142 Q8 -126 0 -126 Q-8 -126 -11 -142 Z", "#7d2f2f")}</g><g class="m-o">${L("M-7 -136 Q0 -141 7 -136", "#8a3f3a", 4)}</g><g class="m-wow">${E(0, -136, 5, 7, "#7d2f2f")}</g><g class="m-sad">${L("M-9 -132 Q0 -142 9 -132", "#8a3f3a", 4)}</g><g class="m-talk">${E(0, -137, 7, 6, "#7d2f2f")}</g></g>`
+    + (o.glasses ? `<g fill="none" stroke="#38424a" stroke-width="3.6"><circle cx="-17" cy="-161" r="13"/><circle cx="17" cy="-161" r="13"/><path d="M-4 -162 Q0 -165 4 -162"/></g>` : "") + (o.freckles ? [[-32, -151], [-26, -146], [-20, -151], [32, -151], [26, -146], [20, -151]].map(([x, y]) => C(x, y, 1.6, "#b5683f")).join("") : "") + front
     + "</g></g></g>";
 }
 
@@ -218,7 +235,7 @@ const PROPS = {
   plan: ["three-bedroom", () => R(-52, -42, 104, 86, "#eaf2f7", 4, 'stroke="#3f7fb5" stroke-width="5"') + L("M-8 -42 V8 M-52 6 H-20 M8 6 H52 M22 6 V44", "#3f7fb5", 5) + T(-30, -12, "1", 20, "#3f7fb5") + T(22, -12, "2", 20, "#3f7fb5") + T(-20, 34, "3", 20, "#3f7fb5")],
   warm: ["heat pump", () => R(-52, -34, 104, 34, "#fff", 8, 'stroke="#c3ced4" stroke-width="3"') + R(-42, -12, 84, 6, "#b9c4cb", 3) + C(40, -24, 3.5, "#2bb673") + `<g class="tapwave">${L("M-30 12 q-8 10 0 20 t0 18 M0 12 q-8 10 0 20 t0 18 M30 12 q-8 10 0 20 t0 18", "#f08a4a", 6)}</g>`],
   pets: ["pets", () => G("translate(-22 6)", P("M-24 -24 L-30 2 L-16 -6 Z M24 -24 L30 2 L16 -6 Z", "#8a5a3c") + C(0, -8, 23, "#c98d5a") + E(0, 0, 10, 8, "#f0d9b8") + E(0, -4, 5, 3.6, dark) + C(-9, -13, 3, dark) + C(9, -13, 3, dark) + P("M-20 44 C-22 14 22 14 20 44 Z", "#c98d5a")) + G("translate(30 14)", P("M-16 -30 L-15 -10 L-3 -16 Z M16 -30 L15 -10 L3 -16 Z", "#8b98a1") + C(0, -8, 17, "#9fabb3") + C(-6, -10, 2.6, dark) + C(6, -10, 2.6, dark) + L("M-3 -2 q3 3 6 0 M-22 -6 h-8 M22 -6 h8", dark, 2) + P("M-15 36 C-16 12 16 12 15 36 Z", "#9fabb3"))],
-  cake: ["turning five", (t) => P("M-44 8 H44 V44 H-44 Z", "#f7d9c4") + P("M-44 8 H44 V18 Q33 30 22 18 Q11 30 0 18 Q-11 30 -22 18 Q-33 30 -44 18 Z", "#e86a8a") + E(0, 46, 54, 7, "#d5dde2") + T(0, -2, xml(t || "5"), 40, "#4d9de0") + R(17, -32, 6, 22, "#fff") + P("M20 -50 Q28 -38 20 -33 Q12 -38 20 -50 Z", "#ff9f2e", 'class="flame"')],
+  cake: ["turning five", (t) => P("M-44 8 H44 V44 H-44 Z", "#f7d9c4") + P("M-44 8 H44 V18 Q33 30 22 18 Q11 30 0 18 Q-11 30 -22 18 Q-33 30 -44 18 Z", "#e86a8a") + E(0, 46, 54, 7, "#d5dde2") + ((n) => T(n > 1 ? -8 : 0, -2, xml(t || "5"), n > 1 ? 34 : 40, "#4d9de0"))((t || "5").length) + R(17, -32, 6, 22, "#fff") + P("M20 -50 Q28 -38 20 -33 Q12 -38 20 -50 Z", "#ff9f2e", 'class="flame"')],
   zone: ["school zone", () => R(-54, -42, 108, 86, "#e6efd9", 6, 'stroke="#b9c9a4" stroke-width="3"') + L("M-54 -6 H54 M-10 -42 V44 M30 -42 V44 M-54 24 H54", "#fff", 7) + P("M-38 -30 L38 -34 L44 30 L-30 36 Z", "#4d9de0", 'opacity=".28" stroke="#2f7fc0" stroke-width="4" stroke-dasharray="8 6"') + P("M8 -24 C-6 -24 -6 -4 8 10 C22 -4 22 -24 8 -24 Z", "#e2574c") + C(8, -13, 5, "#fff")],
   steps: ["three visits", () => [[-34, 26, -14], [0, 0, 10], [34, -26, -8]].map(([x, y, r], i) => G(`translate(${x} ${y}) rotate(${r})`, E(0, 0, 11, 17, ["#e2574c", "#f2b33d", "#57a56c"][i]) + times(4, (k) => C(-9 + k * 6, -23 + Math.abs(k - 1.5) * 2, 3.6, ["#e2574c", "#f2b33d", "#57a56c"][i])) + T(0, 6, String(i + 1), 16, "#fff"))).join("")],
   uniform: ["school hat & polo", () => P("M-30 8 L-12 -2 Q0 8 12 -2 L30 8 L44 28 L30 34 L26 26 V54 H-26 V26 L-30 34 L-44 28 Z", "#3f7d5b") + P("M-12 -2 Q0 8 12 -2 L4 14 L0 8 L-4 14 Z", "#fff") + E(0, -24, 46, 10, "#27476b") + P("M-26 -24 C-26 -54 26 -54 26 -24 Z", "#27476b") + R(-26, -32, 52, 7, "#f2b33d")],
@@ -331,14 +348,17 @@ const PLACES = {
   meeting: { npc: "boss", back: (t) => R(0, 0, 780, 600, "#eceff1") + R(0, 330, 780, 270, "#d7dde1") + win(36, 60, 330, 250, t, "city", "#fff") + R(620, 80, 170, 170, "#fff", 6, 'stroke="#b9c4cb" stroke-width="6"') + L("M644 210 L676 170 L704 188 L756 122", "#2f8fd0", 7) + L("M644 110 H700 M644 130 H682", "#b9c4cb", 6) + plant(424, 452, .9),
     front: () => counter("#8a5a34", "#6f4327") + G("translate(708 452)", P("M-20 -44 H20 L16 0 H-16 Z", "#d7eef6", 'opacity=".9"') + P("M-18 -24 H18 L16 0 H-16 Z", "#8fcbe3")) + G("translate(420 452)", R(-40, -8, 80, 8, "#fff", 2) + G("translate(0 -12) rotate(-8)", R(-26, -3, 52, 6, "#2456a6", 3))) },
 };
+/** 인물 한 명: spec.kid 면 아이(전신), 아니면 허리 위. 둘 다 어깨 높이가 0 근처 */
+const figure = (spec, a = "") => (spec.kid ? G("translate(0 331) scale(1.92)", kid(spec, a)) : person(spec, a));
 /** 장면 전체 SVG. opt.npc 로 인물, opt.time 으로 시간대, opt.wx 로 날씨를 바꿀 수 있다. opt.wide: 납작한 칸(배너)에서 얼굴이 안 잘리게 위쪽을 보여 줌 */
 function stage(place, opt = {}) {
   const pl = PLACES[place] || PLACES.street, t = opt.time || "day", spec = PEOPLE[opt.npc] || PEOPLE[pl.npc];
-  const me = person(spec, `data-role="npc" data-mood="${opt.mood || "n"}"`), call = pl.call ? phoneFrame(me, opt.callName || pl.call) : "";
+  const me = figure(spec, `data-role="npc" data-mood="${opt.mood || "n"}"`), call = pl.call ? phoneFrame(me, opt.callName || pl.call) : "";
   const kids = (opt.kids === false ? [] : pl.kids || []).map(([x, y, s, k], i) => G(`translate(${x} ${y}) scale(${s})`, kid(k, `data-kid="${i}" data-mood="happy"`))).join("");
+  const two = PEOPLE[opt.npc2] ? G("translate(230 240) scale(1.12)", figure(PEOPLE[opt.npc2], `data-role="npc2" data-mood="${opt.mood2 || "happy"}"`)) : "";   // 왼쪽에 선 두 번째 사람(또래 대화)
   const box = opt.box || "0 0 780 600";
-  return `<svg class="scn-svg" viewBox="${box}" preserveAspectRatio="xMidY${opt.wide ? "Min" : "Mid"} slice" data-place="${place}" data-wx="${opt.wx || "none"}" role="img" aria-label="${xml(opt.label || "장면 그림")}">`
-    + pl.back(t) + (call || G(`translate(${pl.x || 560} 240) scale(1.12)`, me)) + pl.front(t) + kids + `<g class="props"></g><g class="fx"></g></svg>`;
+  return `<svg class="scn-svg" viewBox="${box}" preserveAspectRatio="${opt.par || `xMidY${opt.wide ? "Min" : "Mid"}`} slice" data-place="${place}" data-wx="${opt.wx || "none"}" role="img" aria-label="${xml(opt.label || "장면 그림")}">`
+    + pl.back(t) + two + (call || G(`translate(${pl.x || 560} 240) scale(1.12)`, me)) + pl.front(t) + kids + `<g class="props"></g><g class="fx"></g></svg>`;
 }
 const thumb = (place, opt = {}) => stage(place, { ...opt, box: PLACES[place]?.call ? "150 20 620 477" : "250 20 520 400" }).replace('class="scn-svg"', 'class="scn-svg still"');
 
@@ -454,5 +474,7 @@ function campus(kind = "e", time = "day", o = {}) {
     + tint(island(390, 112, "#8fa9b8", .84, .8) + P("M0 112 C60 88 120 96 180 100 S330 84 390 98 V150 H0 Z", "#a9cf95") + (CAMPUS[kind] || CAMPUS.e)(n ? "#ffe08a" : "#bfe0ee")) + (o.empty ? "" : PUPIL[kind] || PUPIL.e) + "</svg>";
 }
 
-return { stage, thumb, campus, person: (k) => PEOPLE[k], prop: propSvg, propLabel, propIcon, places: Object.keys(PLACES), props: Object.keys(PROPS), guess, town, spots: SPOTS, avatar, meHead, isCall: (p) => !!PLACES[p]?.call, npcOf: (p) => PLACES[p]?.npc, TOWN_W: TW, TOWN_H: TH };
+return { stage, thumb, campus, person: (k) => PEOPLE[k], prop: propSvg, propLabel, propIcon, get places() { return Object.keys(PLACES); }, get props() { return Object.keys(PROPS); }, guess, town, spots: SPOTS, avatar, meHead, isCall: (p) => !!PLACES[p]?.call, npcOf: (p) => PLACES[p]?.npc, TOWN_W: TW, TOWN_H: TH,
+  // 학교 그림(campus.js·campusprops.js)이 같은 붓과 같은 목록을 쓰도록 내보냄
+  kit: { R, C, E, P, L, T, G, xml, times, nid, sky, cloud, rain, hill, tree, cabbage, house, island, view, win, counter, lamp, plant, books, shelf, monitor, art, clock, pane, buds, dusk, steam, paper, phone, person, kid, figure, bld, CAMPUS, PEOPLE, PLACES, PROPS, ME, YUNA, SON, LEO, dark } };
 })();

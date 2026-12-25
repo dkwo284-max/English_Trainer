@@ -8,7 +8,7 @@
 // 빠른 작업(단어·변환·교정)은 Flash-Lite 먼저, 긴 생성(대화·영작 세트)은 Flash 먼저. 생각(thinking) 토큰은 꺼서 지연을 줄임
 const FAST = ["gemini-flash-lite-latest", "gemini-flash-latest"];   // 짧은 작업(단어·변환·교정): Flash-Lite 먼저(빠르고 쌈)
 const SLOW = ["gemini-4-hydrogen", "gemini-flash-latest", "gemini-flash-lite-latest"];   // 긴 생성·해설(대화·영작·피드백): Gemini 4 Hydrogen 먼저, 막히면 Flash
-const FAST_TASKS = new Set(["word", "naturalize", "correct", "drill", "review_add", "roleplay", "rp_translate"]);
+const FAST_TASKS = new Set(["word", "gloss", "naturalize", "correct", "drill", "review_add", "roleplay", "rp_translate"]);
 const AI_PER_CODE_PER_DAY = 80;   // 코드 하나가 하루에 쓸 수 있는 AI 호출
 const AI_TOTAL_PER_DAY = 400;     // 앱 전체 하루 상한 (무료 등급 보호)
 const MAX_STATE_BYTES = 900_000;
@@ -24,6 +24,12 @@ const CODE_RE = /^[A-Za-z0-9가-힣_-]{4,24}$/;
 async function codeKey(code, env) {
   const salt = env.CODE_SALT || "english-trainer";
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + ":" + code.trim().toLowerCase()));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
+}
+
+/** 캐시 이름에 쓰는 해시 */
+async function sha(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
 }
 
@@ -216,6 +222,15 @@ ${ctx === "news" ? `These come from New Zealand NEWS HEADLINES${hint ? ` (Korean
 - "ko": natural, fluent Korean meaning of the sentence (구어 해요체), not translation-ese.
 JSON: {"items":[{"en":"the learner's sentence exactly as given","ko":"...","grammar":true,"grammarNote":"Korean: the grammar problem in one sentence, empty if correct","score":8,"natural":"...","naturalKo":"Korean meaning of natural if it differs in nuance, else empty","why":"1-2 short Korean sentences on what makes it (un)natural or what changed","types":[up to 3 of exactly these labels for the learner's mistakes, empty array if none: "관사","시제","전치사","어순","어휘 선택","수 일치","구어체 표현","기타"]}]}`,
 
+  gloss: ({ word, sent }) => `A Korean adult learner tapped the word "${word}" in this English sentence:
+"${sent}"
+- "ko": what "${word}" means IN THIS SENTENCE, as a short natural Korean dictionary-style meaning (1-12 characters if possible, no explanation, no English). For a verb use the dictionary form ending in 다.
+- "lemma": the dictionary form of "${word}" itself, lower case ("reckons" → "reckon", "went" → "go", "kids" → "kid", "better" → "better"). If it is already the base form, a contraction, or a name, return it unchanged.
+- "base": if "${word}" is part of a phrasal verb, idiom or set phrase in this sentence, that phrase in dictionary form (e.g. "look after", "under the weather"); otherwise "".
+- "baseKo": short Korean meaning of "base", or "".
+- "sentKo": natural, fluent Korean meaning of the whole sentence (구어 해요체).
+JSON: {"ko":"...","lemma":"...","base":"...","baseKo":"...","sentKo":"..."}`,
+
   word: ({ word }) => `Explain the English word or phrase "${word}" for a Korean adult learner living in Auckland.
 Rules:
 - "ko": 1-3 Korean meanings, MOST COMMON sense first, natural everyday Korean (no literal/translation-ese). If the word has clearly different senses, separate with " / " and add a tiny hint in parentheses, e.g. "가정하다(동사) / 가면 (명사)".
@@ -325,6 +340,7 @@ function stripHan(v) {
 }
 const VALID = {
   word: (r) => r && typeof r.ko === "string" && r.ko,
+  gloss: (r) => r && typeof r.ko === "string" && /[가-힣]/.test(r.ko) && r.ko.length < 80,
   naturalize: (r) => r && typeof r.best === "string" && r.best,
   correct: (r) => r && typeof r.score === "number",
   roleplay: (r) => r && typeof r.reply === "string" && r.reply.trim(),
@@ -420,14 +436,22 @@ async function handleAI(request, env) {
   // 입력 길이 제한
   for (const [k, v] of Object.entries(body)) if (typeof v === "string" && v.length > 1500) body[k] = v.slice(0, 1500);
 
+  if (body.task === "gloss") {   // 단어 하나와 그 단어가 든 문장
+    body.word = String(body.word || "").trim().slice(0, 60); body.sent = String(body.sent || "").trim().slice(0, 400);
+    if (!/[A-Za-z]/.test(body.word) || !/[A-Za-z]/.test(body.sent)) return json({ error: "단어와 문장이 필요합니다" }, 400);
+  }
+
   // 단어 풀이는 모든 사용자가 공유하는 캐시(개인정보 없음). 정밀 풀이(best)가 있으면 그걸 우선, 같은 단어는 즉시 응답하고 AI 한도도 쓰지 않음
   const engine = body.engine === "best" ? "best" : "fast";
   const wbase = body.task === "word" ? String(body.word || "").toLowerCase().trim().slice(0, 60) : "";
-  const wkey = wbase ? `wc2:${engine}:${wbase}` : "";
+  // 문장 속 뜻(gloss)은 앱에 들어 있는 문장(pub)일 때만 문장의 해시로 저장. 사용자가 말하거나 쓴 문장은 저장하지 않음
+  const gkey = body.task === "gloss" && body.pub === true ? "gl1:" + (await sha(`${String(body.word || "").toLowerCase().trim()}|${body.sent || ""}`)) : "";
+  const wkey = wbase ? `wc2:${engine}:${wbase}` : gkey;
   if (wbase && env.STORE) {
     const hit = (await env.STORE.get(`wc2:best:${wbase}`)) || (engine === "fast" ? await env.STORE.get(`wc2:fast:${wbase}`) : null);
     if (hit) { const r = JSON.parse(hit); if (!hasHan(r)) return json({ result: r, cached: true, best: !!r._best }); }
   }
+  if (gkey && env.STORE) { const hit = await env.STORE.get(gkey); if (hit) return json({ result: JSON.parse(hit), cached: true }); }
   const day = nzToday();
   if (env.STORE) {
     const ck = await codeKey(code, env);

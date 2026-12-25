@@ -102,9 +102,66 @@ button.sc-ban { cursor: pointer; }
 
 /* 대화·설명 */
 .sc-dlg { display: grid; gap: 8px; margin: 12px 0; } .sc-dlg > div { position: relative; max-width: 88%; padding: 9px 46px 9px 12px; border-radius: 14px; background: var(--surface-2); } .sc-dlg .B { justify-self: end; background: var(--b-bubble); }
-.sc-dlg .ko { font-size: 13.5px; color: var(--muted); } .sc-dlg .act { position: absolute; right: 4px; top: 4px; background: none; } .sc-dlg.hide .en, .sc-dlg.hide .ko { filter: blur(6px); user-select: none; }
+.sc-dlg .ko { font-size: 13.5px; color: var(--muted); } .sc-dlg .act { position: absolute; right: 4px; top: 4px; background: none; } .sc-dlg .act.pick { position: static; display: inline-flex; min-height: 32px; margin-top: 6px; padding: 4px 10px; background: var(--surface); font-size: 13px; } .sc-dlg .act.pick.on { background: var(--accent); } .sc-dlg.hide .en, .sc-dlg.hide .ko { filter: blur(6px); user-select: none; }
 .sc-tq { margin-top: 16px; }
 .sc-info h3 { margin: 16px 0 4px; } .sc-info p { margin: 4px 0; font-size: 15px; } .sc-flist li { padding: 4px 0; font-size: 15px; }
 @media (max-width: 340px) { .sc-ring { width: 40px; height: 40px; } .sc-ring b { width: 30px; height: 30px; font-size: 15px; } .sc-g small { font-size: 11px; } }
 @media (min-width: 720px) { .sc-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; } .sc-four > .card { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .sc-prog i, .sc-unit summary::after { transition: none; } }
+
+/* ── 그림 화면: 학교 가는 길·교내 지도(동네 지도의 .tg-* 를 같이 씀)·수업 장면 ───────────── */
+.sc-e { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .sc-e > b { font-size: 19px; } .sc-n { margin-top: 6px; }
+.sc-world { margin-top: 0; } .sc-world .tg-lv .sc-bar { height: 8px; margin: 4px 0 3px; }
+.sc-nums { display: block; font-size: 12.5px; line-height: 1.5; color: var(--muted); font-variant-numeric: tabular-nums; } .sc-nums b, .tg-lv .sc-nums b { display: inline; font-size: inherit; color: var(--text); }
+.sc-hb { flex: none; min-height: 44px; padding: 0 14px; font-size: 14.5px; }
+.sc-sign { position: absolute; top: 8.5%; transform: translateX(-50%); display: grid; justify-items: center; padding: 3px 12px 4px; border-radius: 12px; background: rgba(255, 255, 255, .9); color: #15201d; font-size: 14px; line-height: 1.3; white-space: nowrap; box-shadow: 0 2px 8px rgba(10, 25, 30, .18); pointer-events: none; } .sc-sign small { font-size: 11.5px; color: #48575a; }
+.sc-pin .sc-ring { width: 44px; height: 44px; background: conic-gradient(#0f766e calc(var(--a) * 1%), #86c9c0 0 calc(var(--b) * 1%), #cfdad6 0); box-shadow: 0 0 0 3px #fff, 0 3px 9px rgba(10, 25, 30, .38); transition: transform .2s; } .sc-pin .sc-ring b { width: 32px; height: 32px; background: #fff; color: #15201d; font-size: 17px; }
+.sc-pin .nm { margin-top: 1px; } .sc-pin.now .sc-ring { box-shadow: 0 0 0 3px #f2b33d, 0 3px 9px rgba(10, 25, 30, .38); } .sc-pin.now .sc-ring::after { content: ""; position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--gold); animation: tg-ping 1.8s ease-out infinite; }
+.sc-pin.master .sc-ring { background: #0f766e; } .sc-pin.master .sc-ring b { background: #0f766e; color: #ffd84a; font-size: 21px; } .sc-pin.skip .sc-ring { background: rgba(255, 255, 255, .72); box-shadow: 0 0 0 2px #8b98a1; } .sc-pin.skip .sc-ring b { background: none; color: #48575a; }
+.sc-pin.sel .sc-ring { transform: scale(1.14); } .sc-pin.sel .sc-ring { box-shadow: 0 0 0 3px #0f766e, 0 0 0 5px #fff, 0 3px 9px rgba(10, 25, 30, .4); }
+.sc-pin .td { right: -10px; } .sc-pin.dip .ic { background: #fff6dc; border-color: #f2b33d; }
+.sc-world .tg-new { left: auto; right: 8px; bottom: 8px; transform: none; } @media (pointer: fine) { .sc-world .tg-new { right: 68px; } }
+@media (max-height: 720px) { .sc-pin .sc-ring, .sc-pin.now .sc-ring::after { width: 36px; height: 36px; } .sc-pin .sc-ring b { width: 26px; height: 26px; font-size: 15px; } .sc-sign { top: 5%; font-size: 13px; } }
+
+.sc-room { position: absolute; z-index: 2; width: calc(var(--mh) * .4381); padding: 0; border: 0; background: none; transform: translateX(-50%); cursor: pointer; text-align: center; }
+.sc-room .fr { display: block; height: calc(var(--mh) * .3476); border: 4px solid #fff; border-radius: 10px; overflow: hidden; background: #cfe3ea; box-shadow: 0 2px 8px rgba(10, 25, 30, .3); transition: border-color .2s; }
+.sc-room .nm { display: grid; align-content: center; height: calc(var(--mh) * .145); margin-top: calc(var(--mh) * .008); color: #22292e; line-height: 1.25; } .sc-room .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; letter-spacing: -.02em; } .sc-room .nm small { font-size: 12px; font-weight: 600; color: #48575a; }
+.sc-room.sel .fr { border-color: #f2b33d; box-shadow: 0 0 0 3px #0f766e, 0 3px 10px rgba(10, 25, 30, .4); } .sc-room .td { position: absolute; z-index: 1; top: -8px; right: -4px; padding: 1px 8px; border-radius: 8px; background: #ffc93c; color: #2b2200; font-size: 12px; font-weight: 800; }
+
+.sc-spot { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 12px; padding: 12px; } .sc-spot .tg-thumb { grid-row: 1 / span 2; width: 112px; height: 118px; }
+.sc-spot .tg-pi h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; } .sc-spot .tg-pi p { display: -webkit-box; height: 41px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .sc-spot-m { align-self: end; min-height: 42px; } .sc-spot-m .sc-bar { margin: 6px 0 4px; }
+.sc-spot-b { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; } .sc-spot-b .btn { min-height: 48px; padding: 6px 8px; line-height: 1.3; }
+@media (min-width: 620px) { .sc-spot { grid-template-columns: 230px minmax(0, 1fr); gap: 2px 18px; } .sc-spot .tg-thumb { grid-row: 1 / span 3; width: 230px; height: 100%; min-height: 176px; } .sc-spot-b { grid-column: 2; } }
+.sc-all > summary { min-height: 28px; cursor: pointer; } .sc-all[open] > summary { margin-bottom: 12px; } .sc-all .sc-school { box-shadow: none; border: 1px solid var(--line); }
+#scGoal, .sc-unit { scroll-margin-top: 72px; }
+
+/* 장면: 말풍선과 그림은 왼쪽, 말하는 사람은 오른쪽 */
+.sc-stage { position: relative; height: 200px; border-radius: 18px; overflow: hidden; background: #cfe3ea; isolation: isolate; }
+.sc-stage > .scn-svg, .sc-ban > .scn-svg { position: absolute; inset: 0; } .sc-ban { overflow: hidden; } .sc-ban.in { margin-bottom: 12px; border-radius: 14px; }
+.sc-l { position: absolute; z-index: 1; left: 10px; top: 10px; bottom: 10px; width: min(59%, 400px); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.gm-say.sc-say { position: relative; left: auto; top: auto; flex: none; max-width: 100%; padding: 8px 12px 9px; } .gm-say.sc-say.mine { border-radius: 18px 18px 18px 4px; } .sc-say .en { font-size: 16.5px; line-height: 1.42; } .sc-say .en .w:hover { background: rgba(15, 118, 110, .14); } .sc-say.mine .en .w:hover { background: rgba(255, 255, 255, .2); }
+.sc-say .sc-gap { border-color: #0f766e; } .sc-say.mine .sc-gap { border-color: #ffe08a; }
+.sc-stage .sc-play { width: auto; height: auto; min-height: 34px; display: inline-flex; align-items: center; gap: 9px; border-radius: 12px; background: none; color: #0f5f59; font-size: 15px; font-weight: 700; } .sc-play:not(.on) .gm-ears i { animation: none; } .sc-say #scTxt { margin-top: 2px; }
+.sc-stage.two .sc-play { position: absolute; z-index: 1; left: 50%; bottom: 12px; width: 60px; height: 60px; justify-content: center; border-radius: 50%; background: #0f766e; color: #fff; font-size: 24px; box-shadow: 0 0 0 3px #fff, 0 4px 14px rgba(10, 25, 30, .35); transform: translateX(-50%); }
+.sc-pics { flex: 1 1 0; min-height: 0; max-width: 100%; display: flex; align-items: flex-start; gap: 10px; }
+.sc-pic, .sc-me, .sc-lp { flex: none; border-radius: 50%; background: #fdf3d9; } .sc-pic { position: relative; aspect-ratio: 1; height: min(100%, 118px); padding: 5px; box-shadow: 0 0 0 3px #fff, 0 4px 14px rgba(10, 25, 30, .28); animation: gm-pop .4s cubic-bezier(.3, 1.6, .5, 1) both; } .sc-pic + .sc-pic { height: min(100%, 92px); } .sc-pic:has(+ .sc-pic) { height: min(100%, 92px); }
+.sc-pics.hide .sc-pic svg { display: none; } .sc-pics.hide .sc-pic { animation: none; } .sc-pics.hide .sc-pic::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(18px, 4svh, 38px); font-weight: 800; color: #b98a2e; }
+.sc-me { align-self: flex-start; width: 46px; height: 46px; max-height: 100%; overflow: hidden; background: #cfe9f2; box-shadow: 0 0 0 3px #fff, 0 3px 10px rgba(10, 25, 30, .28); }
+.sc-who { position: absolute; z-index: 1; right: 10px; bottom: 10px; padding: 2px 10px 3px; border-radius: 10px; background: rgba(21, 32, 29, .8); color: #fff; font-size: 13px; font-weight: 700; }
+.sc-lp { position: relative; width: 46px; height: 46px; padding: 3px; } .sc-lp .sc-ic { position: absolute; right: -4px; bottom: -3px; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--surface); font-size: 12px; } .sc-lp .sc-ic.seen { width: 14px; height: 14px; }
+.sc-next { position: absolute; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 5px 9px; max-width: 62%; } .sc-next small { flex: 0 0 100%; color: #fff; font-size: 13px; font-weight: 700; text-align: left; text-shadow: 0 0 4px rgba(10, 25, 30, .9), 0 1px 2px rgba(10, 25, 30, .9); } .sc-next .sc-pic, .sc-next .sc-pic + .sc-pic { width: clamp(44px, 12.5vw, 78px); height: auto; padding: 4px; }
+.sc-stage.strip { height: 128px; height: clamp(104px, 19svh, 176px); margin: 6px 0 10px; } .strip .sc-l { justify-content: center; } .strip .sc-pics { align-items: center; padding-left: 6px; } #scTalkPic { height: clamp(150px, 26svh, 230px); margin: 10px 0; }
+
+/* 수업·시험은 화면 하나에 맞춤: 장면 + 카드 한 장(문제 자리에 설명이 들어감). svh 라 주소창이 접혀도 크기가 안 바뀜 */
+html.sc-on :is(.topbar, .tabbar) { display: none; } html.sc-on body { overflow-x: clip; } html.sc-on .view { padding: max(4px, env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); }
+.sc-run.pic { display: flex; flex-direction: column; min-height: calc(100vh - 16px); min-height: calc(100svh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } .pic .sc-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pic > .sc-stage { flex: none; margin: 10px 0; height: clamp(150px, calc(100svh - 468px), 44svh); }
+.pic > .sc-q { flex: 1 0 auto; min-height: 372px; margin: 0; display: flex; flex-direction: column; } .pic .sc-askb, .pic .sc-q.done #scAns { flex: 1; display: flex; flex-direction: column; align-items: stretch; } .pic .sc-askb > .tag { align-self: flex-start; } .pic .sc-q.done .sc-askb { display: none; } .pic .sc-idk { margin-top: auto; }
+.pic .sc-exp { border: 0; } .pic .sc-res { display: inline-block; padding: 3px 11px; margin-bottom: 8px; border-radius: 999px; background: var(--bad-soft); font-size: 14px; } .pic .sc-exp.ok .sc-res { background: var(--good-soft); } .pic .sc-exp .ko { font-size: 16px; color: var(--text); } .sc-mine { margin-top: 8px; }
+.pic #scNext { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); margin-top: auto; } .pic #scAns .sc-exp { margin-bottom: 12px; }
+@media (pointer: coarse) and (min-height: 501px) { .pic.typing.say > .sc-stage { height: clamp(120px, 24svh, 190px); } }
+@media (max-height: 700px) { .pic > .sc-stage { margin: 8px 0; } .sc-say .en { font-size: 15.5px; } .pic .sc-opts { gap: 6px; margin-top: 8px; } .pic .sc-opt { min-height: 46px; padding: 8px 13px; font-size: 15.5px; } .pic .sc-ear { margin: 4px 0; } .pic .sc-ko { font-size: 18.5px; } .pic > .sc-q { padding: 12px 14px; } }
+@media (orientation: landscape) and (max-height: 500px) { html.sc-on .view { max-width: 1000px; } .sc-run.pic { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 0 12px; } .pic > :is(.sc-top, .sc-prog) { grid-column: 1 / -1; } .pic > .sc-stage { position: sticky; top: 8px; height: calc(100svh - 82px); } .pic > .sc-q { min-height: calc(100svh - 82px); margin: 10px 0; } }
+@media (max-width: 374px) { .sc-spot { gap: 2px 10px; } .sc-spot .tg-pi h3 { font-size: 15px; letter-spacing: -.03em; } .sc-spot-b .btn { padding: 6px 4px; font-size: 14.5px; } }
+@media (max-width: 340px) { .sc-spot { grid-template-columns: 92px minmax(0, 1fr); } .sc-spot .tg-thumb { width: 92px; } .sc-spot-b .btn { font-size: 13.5px; } .sc-l { left: 8px; width: 64%; gap: 7px; } .sc-say .en { font-size: 14.5px; } .gm-say.sc-say { padding: 6px 10px 7px; } }
+@media (prefers-reduced-motion: reduce) { .sc-pic, .sc-pin.now .sc-ring::after { animation: none; } }
+.sc-miss li > .sc-lp { flex: none; } .pic .sc-askb > p { margin: 7px 0 3px; } .pic .cur-mode { align-self: flex-end; margin: -27px 0 2px; }

@@ -1,0 +1,118 @@
+/* 원어민 학교 그림: 학년마다 단원 a~d 의 [장소, 표현 10개] 와 또래 대화 장소(talk).
+ *  표현 한 칸 = "소품[:글자][ + 소품]|표정[|말하는 사람]" — 순서는 school.js 의 표현 순서와 같음(순서를 바꾸면 그림이 어긋남)
+ *  소품·장소·사람은 assets/scene.js, campusprops.js, campus.js 에 있는 이름만. 표정: n happy joy puzzled wow mad sad
+ *  말하는 사람을 안 적으면 그 단원의 친구(campus.js friends). 점검: node scripts/check-school.mjs */
+window.SCHOOLPICS = {
+  e1: {
+    a: ["lunch", ["biscuit|joy", "jar|puzzled", "blocks|wow", "box|wow", "swing|mad", "scooter|sad", "slide|joy", "highshelf|puzzled", "emptyplate|happy", "robot|wow"]],
+    b: ["sickbay", ["dinner|sad", "nap|sad", "dark|sad", "ouch|mad", "tummy|sad", "jumper|sad", "broccoli|mad", "plaster|wow", "grandma|sad", "heart|happy"]],
+    c: ["field", ["hide|joy", "bucket|happy", "slide|happy", "brokentoy|mad", "tooth|joy", "bug|wow", "teddy|mad", "ball|joy", "balloon|happy", "bottle:MIA|mad"]],
+    d: ["cloakbay", ["shoes|happy|carer", "bus|wow|carer", "wetfloor|wow|carer", "toybox|happy|carer", "hat|happy|carer", "broom|happy|carer", "clock:3:00|happy|carer", "hotpot|wow|carer", "star|joy|carer", "baby|n|carer"]],
+    talk: "playground",
+  },
+  e2: {
+    a: ["classroom", ["dream|joy", "pancakes|joy", "home|happy", "raincloud|n", "book|happy", "shoes|joy", "rainbow|wow", "sun|happy", "bed|sad", "balloon|happy"]],
+    b: ["cloakbay", ["bus|puzzled", "puddle|wow", "icecream|puzzled", "net|puzzled", "tear|sad", "word:huge|puzzled", "wrench|puzzled", "lunch|wow", "sock|puzzled", "baby|n"]],
+    c: ["playground", ["plaster|sad", "truck|sad", "bottle:ELLA|wow", "gear|happy", "puzzle|puzzled", "spill|mad", "swing|happy", "cat|wow", "bookdown|joy", "climb|joy"]],
+    d: ["field", ["friends|happy", "icecream:2|mad", "keepout|mad", "vase|sad", "sandcastle|mad", "school|happy", "heart|joy", "angry|puzzled", "tear|sad", "bulb|joy"]],
+    talk: "lunch",
+  },
+  e3: {
+    a: ["library", ["shark|wow", "torch|wow", "shell|happy", "car|happy", "phone:ring|n", "trophy|joy", "dog|puzzled", "trolley|happy", "home|n", "swim|joy"]],
+    b: ["classroom", ["sandwich|puzzled|ruby", "hat|happy|teacher", "window|sad|ruby", "apple|happy|teacher", "queue|happy|teacher", "handup|happy|teacher", "megaphone|n|teacher", "paint|happy|teacher", "bookstack|happy|teacher", "chat|puzzled|teacher"]],
+    c: ["artroom", ["spider|wow", "angry|sad", "drawing|wow", "tent|joy", "music|mad", "medal|n", "friends|happy", "brokenheart|sad", "haha|joy", "vase|sad"]],
+    d: ["lunch", ["ruler|happy", "seashells|joy", "timer|n", "schoolbag:2|wow", "car|wow", "icecream:2|happy", "burger|wow", "pizza|sad", "sandwich:half|happy", "emptyplate|sad"]],
+    talk: "camp",
+  },
+  e4: {
+    a: ["gate", ["pinky|happy", "goggles|happy", "key|n", "umbrella|puzzled", "phone:ring|happy", "masks|joy", "clock:6:00|puzzled", "shoes|happy", "dishes|n", "suitcase|joy"]],
+    b: ["veggie", ["puzzle|puzzled", "magnifier|happy", "dog|puzzled", "mountain|joy", "flag|joy", "hands|happy", "parcel|puzzled", "wateringcan|happy", "map|happy", "paperplane|joy"]],
+    c: ["classroom", ["hat|puzzled", "opener|puzzled", "rabbit|happy", "lemons|joy", "tooth|n", "gift|joy", "pointing|n", "music|happy", "abc|happy", "cal:TUE|wow"]],
+    d: ["playground", ["bug|wow", "door:open|puzzled", "flip|joy", "beach|joy", "ticket|sad", "juggle|joy", "clock:9:20|mad", "shed|happy", "mess|mad", "gift|joy"]],
+    talk: "makerspace",
+  },
+  e5: {
+    a: ["library", ["sign:OPEN|puzzled", "wallet|sad", "scissors|happy", "bulb|wow", "pie|happy", "bus|happy", "schoolbag|n", "note:SORRY|n", "map|n", "home|mad"]],
+    b: ["field", ["friends|happy", "shield|happy", "chat|mad", "muscle|mad", "pointing|sad", "secret|n", "fight|wow", "photo|puzzled", "mail|sad", "handshake|happy"]],
+    c: ["veggie", ["swim|happy", "chicken|joy", "signpost|happy", "star|happy", "sock|puzzled", "abc|n", "test:✗|sad", "haha|mad", "schoolbag|n", "runner|wow"]],
+    d: ["gym", ["raincloud|sad", "nap|n", "pinky|happy", "clock:5:00|n", "door:open|n", "shoes|happy", "sign:SOLD OUT|sad", "chips + car|joy", "emptyplate|puzzled", "stickynote|happy"]],
+    talk: "lunch",
+  },
+  e6: {
+    a: ["library", ["surf|joy", "mess|wow", "cake|joy", "phone:ring|wow", "menu|happy", "breakdown|wow", "sign:CLOSING|mad", "speaker|mad", "tick|happy", "book|mad"]],
+    b: ["camp", ["clock:9:30|sad", "photo|happy", "apple|happy", "chat|joy", "hide|wow", "familytree|wow", "secret|wow", "loop + music|mad", "book|happy", "washing|happy"]],
+    c: ["classroom", ["signpost|puzzled", "phone:text|puzzled", "tent|joy", "clock:9:20|puzzled", "frog|puzzled", "swap|puzzled", "beach|happy", "broom|mad", "bed|puzzled", "magnifier|puzzled"]],
+    d: ["gate", ["signpost|happy|dad", "test:✗|happy|dad", "bulb|happy|dad", "dice|happy|dad", "compass|n|dad", "timer|happy|dad", "clipboard|n|dad", "tick|happy|dad", "shell|happy|dad", "vase|n|dad"]],
+    talk: "kitchen",
+  },
+  m1: {
+    a: ["corridor", ["text:hey!|happy", "chat|wow", "movie|happy", "drawing|happy", "ball|joy", "shrug|mad", "runner|wow", "burger|sad", "maths|sad", "noodles|puzzled"]],
+    b: ["busstop", ["swim|happy", "cal:SAT|happy", "pizza:whole|joy", "bus|happy", "icecream|joy", "home|happy", "bike|happy", "clock:9:00|n", "chair|puzzled", "biscuit|happy"]],
+    c: ["musicroom", ["mic|joy", "headphones|joy", "fish|mad", "bach|joy", "ball|happy", "ghost|sad", "mushroom|puzzled", "sprout|happy", "queue|joy", "broccoli|happy"]],
+    d: ["computer", ["search|happy", "photo|mad", "viral|wow", "video|joy", "phone:app|n", "comment|happy", "bell|happy", "camera|joy", "login|puzzled", "speaker|mad"]],
+    talk: "canteen",
+  },
+  m2: {
+    a: ["gym", ["mess|wow", "volcano|mad", "scoreboard:3-21|n", "balloon|happy", "ball|sad", "timer|mad", "music|mad", "crackedphone|mad", "shrug|n", "angry|mad"]],
+    b: ["corridor", ["heart|joy", "flower|happy", "friends|puzzled", "brokenheart|wow", "loop + heart|wow", "hide|sad", "hat|puzzled", "chat|puzzled", "keepout|mad", "secret|n"]],
+    c: ["canteen", ["test:A+|joy", "haha|joy", "cup + price:$10|wow", "pizza:box|wow", "mess|mad", "shoes|mad", "magnifier|happy", "star|wow", "ticket:FREE|joy", "spill|happy"]],
+    d: ["field", ["rainbow|happy", "spill|happy", "clock:9:10|happy", "test:?|happy", "brakes|n", "phone|sad", "medal|sad", "hands|happy", "thermo|sad", "jersey|joy"]],
+    talk: "busstop",
+  },
+  m3: {
+    a: ["canteen", ["map|joy", "plane|sad", "bolt|wow", "cake:60|wow", "movie|joy", "umbrella|happy", "shopping|joy", "book|wow", "splash|joy", "cal:SUN|happy"]],
+    b: ["classroom2", ["price:$5|mad", "cash|mad", "door|mad", "clock:8:50|happy", "mic|n", "note:THANKS|n", "timer|wow", "salad|wow", "knot|puzzled", "fight|n"]],
+    c: ["hall", ["puzzle:done|happy", "standout|n", "pointing|sad", "mirror|happy", "megaphone|n", "whiteflag|n", "crowd|n", "hands|happy", "mic|happy", "trophy|joy"]],
+    d: ["schooloffice", ["phone:text|wow", "footprints|mad", "pointing|mad", "dishes|happy", "test:D|sad", "brokenheart|sad", "loop|happy", "cash|sad", "mess|wow", "gift|happy"]],
+    talk: "camp",
+  },
+  h1: {
+    a: ["library", ["clipboard|n", "bookstack|sad", "battery:8|sad", "book|puzzled", "mail|n", "bed|n", "laptop|n", "mug|happy", "maths|happy", "trophy|joy"]],
+    b: ["counsel", ["bulb|joy", "magnifier|happy", "funnel|happy", "timer|happy", "target|happy", "mountain|happy", "progress|puzzled", "piggy|happy", "queue|sad", "puzzle:done|happy"]],
+    c: ["sciencelab", ["gauge:50|n", "gauge:95|happy", "door:open|puzzled", "price:$20|n", "gauge:60|n", "note:SORRY|n", "chart:down|sad", "piechart|sad", "sun + cal:FEB|happy", "gauge:80|happy"]],
+    d: ["classroom2", ["scales|mad", "bill|n", "map|n", "stars:3|n", "dinner|puzzled", "handshake|happy", "chat|n", "timer|happy", "price:$95|puzzled", "thumb:down|n"]],
+    talk: "canteen",
+  },
+  h2: {
+    a: ["hall", ["dishes|n", "scales|happy", "glasses|n", "masks|n", "piggy|sad", "iceberg|n", "duck|n", "knot|puzzled", "mirror|happy", "tear|sad"]],
+    b: ["quad", ["door:open|happy", "mug|happy", "bolt|joy", "hands|happy", "umbrella|happy", "photo|happy", "star|happy", "venn|n", "friends|happy", "phone:text|happy"]],
+    c: ["cafe", ["coins|happy", "train|happy", "movebox|n", "menu|sad", "piggy|happy", "paint|sad", "dinner|joy", "shopping|puzzled", "payslip|n", "scales|n"]],
+    d: ["busstop", ["text:sorry|sad", "hands|n", "bookstack|sad", "raincloud|happy", "trophy|puzzled", "glasses|n", "car|happy", "masks|mad", "thumb:up|puzzled", "sofa|n"]],
+    talk: "lounge",
+  },
+  h3: {
+    a: ["quad", ["piggy|happy", "signpost|n", "briefcase|puzzled", "doc:SIGNED|n", "shoes|happy", "rocket|joy", "stars:5|n", "trafficlight:red|n", "timer|n", "clipboard|puzzled"]],
+    b: ["schooloffice", ["deskbell|n", "flower|happy", "handup|happy", "handshake|happy", "cal:FRI|happy", "map|happy", "question|happy", "bell|n", "clock:9:00|happy", "form|n"]],
+    c: ["hall", ["megaphone|n", "plasticbottle|sad", "kiwi|sad", "placard|n", "vote|puzzled", "plasticbag|n", "piechart|n", "mic|n", "sprout|happy", "bin|n"]],
+    d: ["gate", ["footprints|happy", "loop|happy", "photo|joy", "mountain|joy", "plane|sad", "wingclock|wow", "home|happy", "laptop|sad", "steps|puzzled", "sofa|happy"]],
+    talk: "counsel",
+  },
+  c1: {
+    a: ["seminar", ["chat|puzzled", "word:fair|puzzled", "friends|n", "timer|n", "free|happy", "signpost|n", "loop|puzzled", "slides|n", "clipboard|n", "question|puzzled"]],
+    b: ["library", ["kiwi|happy", "chart:up|n", "movie|happy", "tick|happy", "price:$12|n", "hotpot|happy", "plane|sad", "battery:8|n", "clipboard|n", "price:$?|n"]],
+    c: ["quad", ["stickynote|n", "gauge:40|n", "puzzle|puzzled", "scales|n", "sign:OPEN|happy", "cal:2019|puzzled", "van|n", "cough|n", "cal:2 wks|n", "bulb|n"]],
+    d: ["cafe", ["movie|happy", "clock:2:00|happy", "dorm|happy", "slides|sad", "doc|puzzled", "bed|n", "bookstack|sad", "gradcap|happy", "test:A+|puzzled", "book|n"]],
+    talk: "lecture",
+  },
+  c2: {
+    a: ["seminar", ["mug|happy", "chart:down|n", "crowd|puzzled", "cash|n", "brain|n", "chat|happy", "venn|n", "umbrella|happy", "swap|n", "hands|happy"]],
+    b: ["sciencelab", ["pulse|sad", "chart:down|sad", "piechart|n", "cone|n", "roots|n", "bed|happy", "brain|n", "nosmoking|n", "dominoes|happy", "sign:CLOSED|sad"]],
+    c: ["library", ["calculator|n", "magnifier|n", "glasses|n", "question|puzzled", "salt|n", "cherry|n", "scales|joy", "flask|puzzled", "maths|puzzled", "target|sad"]],
+    d: ["lecture", ["bill|sad", "coins|n", "nut|happy", "megaphone|mad", "stars:4|happy", "mic|happy", "flower|joy", "bulb|puzzled", "diamond|happy", "blocks|happy"]],
+    talk: "profoffice",
+  },
+  c3: {
+    a: ["meeting", ["clock:9:00|happy", "clipboard|n", "chart:up|n", "timer|n", "loop|n", "drawing|happy", "question|puzzled", "steps|happy", "stickynote|happy", "cal:MON|n"]],
+    b: ["teamroom", ["mail|happy", "gauge:90|happy", "cal:MAY|happy", "compass|happy", "hands|joy", "redflag|n", "plan|happy", "target|n", "thumb:up|n", "comment|happy"]],
+    c: ["cafe", ["price:$900|n", "handshake|happy", "bulb|happy", "cal:FRI|n", "cal:JUN|puzzled", "doc:OFFER|puzzled", "scales|n", "trophy|joy", "dice|puzzled", "cal:1 wk|happy"]],
+    d: ["computer", ["cone|wow", "signpost|happy", "puddle|happy", "redflag|n", "storm|puzzled", "magnifier|n", "torn|sad", "balloon|puzzled", "fire|sad", "chess|n"]],
+    talk: "meeting",
+  },
+  c4: {
+    a: ["seminar", ["swap|n", "clipboard|puzzled", "speaker|happy", "pointing|n", "shirt|puzzled", "piggy|puzzled", "medal|happy", "timer|sad", "road|happy", "paint|n"]],
+    b: ["cafe", ["tick|happy", "captain|happy", "standout|n", "egg|joy", "briefcase|sad", "test:?|n", "snail|n", "fire|wow", "beach|happy", "pets|n"]],
+    c: ["lecture", ["signpost|n", "compass|happy", "coins|n", "cal:SAT|n", "sofa|happy", "photo|n", "dots|happy", "sword|n", "bus|joy", "appletree|happy"]],
+    d: ["quad", ["globe|happy", "footprints|n", "shrug|n", "sofa|puzzled", "road|happy", "book|happy", "heart|happy", "harbour|joy", "photo|n", "shell|happy"]],
+    talk: "graduation",
+  },
+};

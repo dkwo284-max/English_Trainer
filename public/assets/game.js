@@ -246,7 +246,7 @@ function sub(ko) { G.ko = ko || ""; $(".gm-sub", G.el).textContent = subOn() ? G
 function bubble(ln, mine) {
   $(".gm-say", G.el)?.remove(); G.said = ln && { en: ln.en, mine: !!mine }; if (!ln) return;
   const b = document.createElement("div"); b.className = "gm-say" + (mine ? " mine" : "");
-  b.innerHTML = `<div class="en" lang="en">${A.tappable(ln.en, ln.key)}</div><div class="gm-say-b"><button data-gsay>🔊 듣기</button><button data-gsay="slow" aria-label="느리게 듣기">🐢</button></div>`;
+  b.innerHTML = `<div class="en" lang="en">${A.tappable(ln.en, ln.key, ln.ko)}</div><div class="gm-say-b"><button data-gsay>🔊 듣기</button><button data-gsay="slow" aria-label="느리게 듣기">🐢</button>${A.rvBtn(ln.en, ln.ko)}</div>`;
   $$(".w", b).forEach((w, i) => w.style.setProperty("--i", i)); scene().append(b); fit();
 }
 /** 긴 말풍선과 소품이 겹치지 않게 소품을 그만큼 줄인다(애니메이션과 상관없는 배치 크기로 잰다) */
@@ -380,7 +380,7 @@ function bindOpts(o, onOk, onNo) {
 }
 function askPick(s, ln) {
   const c = cut(ln), q = choices(ln, s.i);
-  panel(askHead(s, ln, q.full ? "알맞은 말을 고르세요" : "빈칸에 들어갈 말을 고르세요") + (q.full ? "" : `<div class="gm-line" lang="en">${esc(c.a)}<span class="gm-blank">&nbsp;</span>${esc(c.b)}</div>`) + optHtml(q.o) + '<div class="gm-fb" id="gmFb"></div>');
+  panel(askHead(s, ln, q.full ? "알맞은 말을 고르세요" : "빈칸에 들어갈 말을 고르세요") + (q.full ? "" : `<div class="gm-line" lang="en" data-en="${esc(ln.en)}" data-ko="${esc(ln.ko || "")}" data-mask="${c.a.length},${c.k.length}">${A.wrapWords(c.a)}<span class="gm-blank">&nbsp;</span>${A.wrapWords(c.b)}</div>`) + optHtml(q.o) + '<div class="gm-fb" id="gmFb"></div>');
   bindOpts(q.o, () => { const bl = $(".gm-blank", G.el); if (bl) bl.textContent = c.k; right(s, ln); }, (x) => { missLine(s, q.full ? x.t : c.a + x.t + c.b); huh(); });
 }
 
@@ -499,7 +499,7 @@ function finish() {
   panel(`<div class="gm-end"><div class="gm-stars" role="img" aria-label="별 ${pass ? g.stage : 0}개">${[1, 2, 3].map((k) => `<svg viewBox="0 0 54 54" class="${pass && k <= g.stage ? "on" : "off"}" style="animation-delay:${k * .28}s">${IC.star}</svg>`).join("")}</div>${pass ? `<div class="small muted">${"★".repeat(g.stage)} ${STAGE[g.stage][0]} 통과</div>` : ""}
       <h2>${perfect ? "완벽해요! 전부 한 번에 통했어요" : pass ? `한 번에 통한 대사 ${first}/${n}` : "거의 다 왔어요!"}</h2><p class="muted" style="margin:3px 0 0">${pass ? `${esc(sc.roles?.B || "상대")}: ${FRIEND(g.love)}` : "대사의 80%를 맞히면 별을 받아요. 한 번 더 해 볼까요?"}</p>
       ${got.length ? `<div class="gm-got">${got.join("")}</div>` : ""}<ul class="gm-gain">${gains.map(([t, x]) => `<li>${esc(t)} <b>+${x}</b></li>`).join("")}</ul><div class="gm-lvbar"><b>Lv.${L1.l}</b><div class="tg-xp"><i style="width:${up ? 0 : L0.pct}%"></i></div><span class="muted">+${L1.xp - L0.xp} XP</span></div></div>
-    ${miss ? `<div class="gm-lines"><h3>복습함에 넣은 대사 ${miss}</h3>${[...g.missed.keys()].map((i) => { const ln = sc.lines[i]; return `<div class="r"><div lang="en">${A.tappable(ln.en, ln.key)} <button class="act" data-say="${esc(ln.en)}">🔊</button></div><div class="ko">${esc(ln.ko || "")}</div></div>`; }).join("")}</div>` : ""}
+    ${miss ? `<div class="gm-lines"><h3>복습함에 넣은 대사 ${miss}</h3>${[...g.missed.keys()].map((i) => { const ln = sc.lines[i]; return `<div class="r"><div lang="en">${A.tappable(ln.en, ln.key, ln.ko)} <button class="act" data-say="${esc(ln.en)}">🔊</button></div><div class="ko">${esc(ln.ko || "")}</div></div>`; }).join("")}</div>` : ""}
     <div class="gm-btns"><button class="gm-next sub" data-grp>🎭 대본 없이 AI와 이어서 대화하기</button>${next2 || !pass ? '<button class="gm-next sub" data-gend>동네로 돌아가기</button>' : ""}</div>
     <div class="gm-main">${next2 ? `<button class="gm-next" data-gagain="${next2}">${"★".repeat(next2)} ${STAGE[next2][0]} 도전 ›</button>` : pass ? '<button class="gm-next" data-gend>동네로 돌아가기</button>' : `<button class="gm-next" data-gagain="${g.stage}">한 번 더 하기 ›</button>`}</div>`).classList.add("fin");
   $(".gm-panel", g.el).focus({ preventScroll: true });
@@ -556,5 +556,5 @@ function rpScene(el, sc, text) {
   return { mood: (x) => (n.dataset.mood = ["joy", "puzzled", "wow"].includes(x) ? x : "happy"), talk: (text) => { clearTimeout(tm); mouth(!!text); if (text) tm = setTimeout(() => mouth(false), 800 + text.length * 75); }, bye: () => { n.dataset.wave = "1"; n.dataset.mood = "joy"; } };
 }
 
-return { init: (app) => { A = app; }, home, play, speakView, rpScene, book, lvInfo, nzTime, chunks, get on() { return !!G; }, _g: () => G };
+return { autoBeat, init: (app) => { A = app; }, home, play, speakView, rpScene, book, lvInfo, nzTime, chunks, get on() { return !!G; }, _g: () => G };
 })();

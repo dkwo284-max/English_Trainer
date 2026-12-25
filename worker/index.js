@@ -490,7 +490,7 @@ async function handleAI(request, env) {
     }) };
     if (body.task === "drill" && body.kind === "tense") result = { ...result, items: (result.items || []).filter((it) => it.en && it.ko && (!it.hl || it.en.toLowerCase().includes(String(it.hl).toLowerCase()))) };
     if (engine === "best" && result) result._best = true;
-    if (wkey && env.STORE && result && result.ko && (!gkey || result._via === "gemini")) await env.STORE.put(wkey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 90 });
+    if (wkey && env.STORE && result && result.ko) await env.STORE.put(wkey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * (gkey && result._via !== "gemini" ? 2 : 90) });   // 예비 모델이 준 문장 속 뜻은 이틀만
     return json({ result });
   } catch (e) {
     return json({ error: `AI가 잠시 바쁩니다 (${e.message}). 잠시 후 다시 시도해 주세요` }, 502);

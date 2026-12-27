@@ -189,7 +189,7 @@ async function login(code) {
   $("#login").hidden = true; $("#app").hidden = false;
   $("#codeLabel").textContent = maskCode(CODE);
   go(location.hash.slice(1) || "home");
-  if (S.words.some((w) => !w.ko) || S.wrong.some((w) => !w.del && !w.mastered && !hasKo(w))) fillSoon(4000);   // 뜻 없이 담긴 것 채우기
+  if (S.words.some((w) => !w.ko) || S.wrong.some((w) => (!w.del && !w.mastered && !hasKo(w)) || koRough(w))) fillSoon(4000);   // 뜻 없이·말한 그대로 담긴 것 고치기
   takePendingAdd();
   { let iv = null; try { iv = JSON.parse(sessionStorage.getItem("et:pendingInterview") || "null"); sessionStorage.removeItem("et:pendingInterview"); } catch {}
     if (iv?.title) interviewSheet(iv); }
@@ -594,6 +594,19 @@ function pickClick(b) {
   } else { const o = JSON.parse(b.dataset.wd), r = toggleWord(o); toast(r?.on ? "단어장에 담았어요" : "단어장에서 뺐어요"); }
   paintPicks();
 }
+/** 역할극에서 말한 그대로(받아쓰기 오류 포함) 뜻으로 저장된 문장 */
+const koRough = (w) => !w.del && !w.mastered && w.en && w.src === "역할극 한국어" && !w.koSaid;
+/** 영어 문장을 보고 만든 자연스러운 한국어 뜻. 못 만들면 "" */
+async function koFromEn(en, opts) {
+  const r = await ai("review_add", { text: en }, opts);
+  const ko = String(r.items?.[0]?.ko || "").trim();
+  return /[가-힣]/.test(ko) && !looksBroken(ko) ? ko : "";
+}
+/** 복습 문장의 뜻을 바꿈. 처음 뜻은 koSaid 에 남김 */
+function setKo(w, ko) {
+  Object.assign(w, { koSaid: w.koSaid || w.ko || "", ko, upd: nowIso() });
+  for (const sv of S.saved) if (norm(sv.en) === norm(w.en)) Object.assign(sv, { ko, upd: nowIso() });
+}
 /** 한국어 뜻이 없이 담긴 문장·단어의 뜻을 뒤에서 채움(연결돼 있을 때만, 조용히) */
 let fillT = 0, filling = false;
 const fillSoon = (ms = 1500) => { clearTimeout(fillT); fillT = setTimeout(fillMissing, ms); };
@@ -607,6 +620,10 @@ async function fillMissing() {
     if (left.length) {
       const r = await ai("review_add", { text: left.map((w, i) => `${i + 1}. ${w.en}`).join("\n") }, { quiet: true });
       (r.items || []).forEach((it, i) => { const w = left.find((x) => norm(x.en) === norm(it.en)) || (r.items.length === left.length && left[i]); if (w && /[가-힣]/.test(it.ko || "")) set("wrong", w.id, it.ko); });
+    }
+    for (const w of S.wrong.filter(koRough).slice(0, 8)) {
+      const ko = await koFromEn(w.en, { quiet: true }), row = S.wrong.find((x) => x.id === w.id);
+      if (ko && row) { setKo(row, ko); ch = true; }
     }
     for (const w of S.words.filter((x) => !x.ko).slice(0, 4)) {
       const r = w.ex ? await ai("gloss", { word: w.w, sent: w.ex, pub: sentInfo(w.ex).pub }, { quiet: true }) : await ai("word", { word: w.w }, { quiet: true });
@@ -841,7 +858,7 @@ function quiz(box, items, opts = {}) {
     box.innerHTML = `
       ${opts.compact ? "" : `<div class="row spread small muted"><span>${i + 1} / ${items.length}</span>${it.sp ? `<span class="tag">${esc(it.sp)} 차례</span>` : ""}</div><div class="quiz-prog"><i style="width:${(i / items.length) * 100}%"></i></div>`}
       ${ctx ? `<div class="ctx en">${ctx}</div>` : ""}
-      <div class="q-ko">${esc(it.ko)}</div>
+      <div class="q-ko"><span id="qKo">${esc(it.ko)}</span>${it._ref ? ` <button type="button" class="act" id="qKoFix">뜻이 이상해요</button>` : ""}</div>
       ${it.hint ? `<details class="small muted" style="margin-bottom:8px"><summary>힌트</summary>${esc(it.hint)}</details>` : ""}
       <textarea rows="2" id="qIn" placeholder="영어로 써 보세요 (또는 🎙로 말하기)" autocapitalize="sentences"></textarea>
       <div class="row" style="margin-top:8px"><button class="btn" id="qMic">🎙 말하기</button><button class="btn ghost" id="qSkip">모르겠어요</button><button class="btn primary" id="qGo" style="flex:1">확인</button></div>
@@ -854,6 +871,16 @@ function quiz(box, items, opts = {}) {
       const b = $("#qMic", box); b.innerHTML = '<span class="spinner"></span> 듣는 중';
       try { const alts = await listen(); if (alts[0]) inp.value = alts[0]; } catch (e) { toast(e.message); }
       b.textContent = "🎙 말하기";
+    };
+    if ($("#qKoFix", box)) $("#qKoFix", box).onclick = async () => {
+      const b = $("#qKoFix", box); b.disabled = true; b.textContent = "다시 만드는 중…";
+      try {
+        const ko = await koFromEn(it.en, { fresh: true });
+        if (!ko) throw new Error("뜻을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+        const row = S.wrong.find((x) => x.id === it._ref.id) || it._ref;
+        setKo(row, ko); it.ko = ko; save();
+        if (b.isConnected) { $("#qKo", box).textContent = ko; b.textContent = "✓ 고쳤어요"; }
+      } catch (e) { toast(e.message); if (b.isConnected) { b.disabled = false; b.textContent = "뜻이 이상해요"; } }
     };
     $("#qSkip", box).onclick = () => judge("", true);
     $("#qGo", box).onclick = () => inp.value.trim() ? judge(inp.value.trim()) : inp.focus();
@@ -1155,11 +1182,11 @@ function startRoleplay(sc, custom, o = {}) {
   // 🆘 막혔을 때: 모범답안 → 듣기 → (글자 가리고) 따라 말하기 → 이 답으로 이어가기
   const helpHtml = (l) => {
     if (rp.kt) return `<div class="rphelp kt"><div class="small muted">🇰🇷 “${esc(rp.kt.srcKo)}”<br>→ 이 상황에서는 이렇게 말해요 <span class="tag good">✓ 복습에 저장됨</span></div>
-      <div class="en ${rp.hide ? "blurred" : ""}" id="rpModel">${tappable(rp.kt.en, "", rp.kt.srcKo)}</div>
+      <div class="en ${rp.hide ? "blurred" : ""}" id="rpModel">${tappable(rp.kt.en, "", rp.kt.back || rp.kt.srcKo)}</div>
       <div class="ko small muted ${rp.hide ? "blurred" : ""}">${esc(rp.kt.back || "")}</div>
       ${rp.kt.why ? `<div class="small" style="margin-top:2px">💡 ${esc(rp.kt.why)}</div>` : ""}
       <div class="acts">${sayBtns(rp.kt.en)}<button class="act ${rp.hide ? "on" : ""}" data-help="hide">🙈 글자 가리기</button></div>
-      ${rp.kt.alt ? `<div class="small muted" style="margin-top:4px">다른 표현: <span class="alt en in">${tappable(rp.kt.alt, "", rp.kt.srcKo)}</span> <button class="act" data-say="${esc(rp.kt.alt)}" data-lang="en-US">🔊</button> <button class="act" data-help="usealt">이걸로</button></div>` : ""}
+      ${rp.kt.alt ? `<div class="small muted" style="margin-top:4px">다른 표현: <span class="alt en in">${tappable(rp.kt.alt, "", rp.kt.back || rp.kt.srcKo)}</span> <button class="act" data-say="${esc(rp.kt.alt)}" data-lang="en-US">🔊</button> <button class="act" data-help="usealt">이걸로</button></div>` : ""}
       <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" data-help="shadow" style="flex:1">🎙 따라 말하기</button><button class="btn" data-help="use">이 답으로 이어가기 ›</button></div>
       <div id="rpHelpOut" class="small" style="margin-top:6px">${rp.helpRes || ""}</div></div>`;
     if (!l.model) return "";
@@ -1237,11 +1264,11 @@ function startRoleplay(sc, custom, o = {}) {
     const last0 = rp.lines[rp.lines.length - 1], k = b.dataset.help;
     if (!last0 || last0.sp !== "B" || (!last0.model && !rp.kt)) return;
     // 한국어로 바꾼 영어가 있으면 그것이, 없으면 AI 모범답안이 연습 대상
-    const last = rp.kt ? { model: rp.kt.en, modelKo: rp.kt.srcKo } : last0;
+    const last = rp.kt ? { model: rp.kt.en, modelKo: rp.kt.back || rp.kt.srcKo } : last0;
     if (k === "open") { rp.help = true; draw(); speak(last.model); return; }
     if (k === "hide") { rp.hide = !rp.hide; draw(); return; }
     if (k === "usealt" && rp.kt) { if (rp.kt.rowId) { S.wrong = S.wrong.filter((w) => w.id !== rp.kt.rowId); }   // 고른 표현만 복습에 남김
-      rp.kt.en = rp.kt.alt; rp.kt.alt = ""; rp.kt.back = ""; rp.helpRes = ""; rp.shadowed = false; saveKt(rp.kt); draw(); speak(rp.kt.en); return; }
+      rp.kt.en = rp.kt.alt; rp.kt.alt = ""; rp.helpRes = ""; rp.shadowed = false; saveKt(rp.kt); draw(); speak(rp.kt.en); return; }
     if (k === "use") {
       const said = rp.shadowed; rp.shadowed = false;
       if (!rp.kt) {   // 스스로 말하지 못하고 모범답안으로 답한 문장 → 복습함
@@ -1265,9 +1292,9 @@ function startRoleplay(sc, custom, o = {}) {
   $("#rpType").onclick = () => { $("#rpTypeBox").hidden = !$("#rpTypeBox").hidden; if (!$("#rpTypeBox").hidden) $("#rpIn").focus(); };
   // 🇰🇷 한국어로 쓰면: 지금 상황에 맞는 영어로 바꾸고 → 복습 문장으로 자동 저장 → 듣기·따라 말하기 → 이어가기
   const saveKt = (kt) => {
-    const w = addManualReview({ en: kt.en, ko: kt.srcKo, natural: kt.en, why: kt.why || "역할극에서 한국어로 말하고 싶었던 문장", types: [] }, false);
+    const w = addManualReview({ en: kt.en, ko: kt.back || kt.srcKo, natural: kt.en, why: kt.why || "역할극에서 한국어로 말하고 싶었던 문장", types: [] }, false);
     const row = S.wrong.find((x) => !x.del && norm(x.en) === norm(kt.en));
-    if (row && w === true) { row.src = "역할극 한국어"; kt.rowId = row.id; save(); } else kt.rowId = "";
+    if (row && w === true) { row.src = "역할극 한국어"; if (kt.back) row.koSaid = kt.srcKo; kt.rowId = row.id; save(); } else kt.rowId = "";
     return w;
   };
   const translateKo = async (ko) => {

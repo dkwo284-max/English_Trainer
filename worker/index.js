@@ -212,6 +212,13 @@ ${examples || "(none recorded)"}
 Make 5 NEW everyday Auckland-life sentences that specifically practise the "${type}" point the learner gets wrong (different situations from the examples; 7-16 words; natural spoken English).
 JSON: {"items":[{"ko":"natural Korean sentence the learner must say in English","en":"the natural English answer","note":"short Korean tip pointing at the ${type} point in this sentence"}]}`,
 
+  ko_fix: ({ items }) => `These are flashcards of a Korean adult learner: the learner sees the Korean ("ko") and has to say the English ("en"). Some Korean lines are broken: speech-recognition errors, half sentences, wrong particles, translation-ese, or a meaning that does not match the English.
+${JSON.stringify(items)}
+For EVERY item return the Korean line to show on the card:
+- It must be one complete, correct, natural spoken Korean sentence (구어 해요체 unless the English clearly needs another level) with the same meaning as "en": nothing added, nothing missing.
+- If the current "ko" already satisfies this, return it EXACTLY unchanged. Do not rewrite just for style.
+JSON: {"items":[{"n":1,"ko":"..."}]}`,
+
   review_add: ({ text, ctx, hint }) => `A Korean adult learner living in Auckland wants to add these English sentences (one per line) to their spaced-repetition review list:
 ${text}
 ${ctx === "news" ? `These come from New Zealand NEWS HEADLINES${hint ? ` (Korean gist: "${hint}")` : ""}. Headline style (dropped articles/verbs, present tense for past events) is NOT a grammar error here: judge "grammar" leniently for headline style. "natural" must be ONE natural spoken sentence the learner could actually SAY to a friend about this news, keeping the key expression from the headline (e.g. headline "Petrol prices hit record high" → "Petrol prices have hit a record high."). "why" should explain the headline → spoken difference and the useful expression.
@@ -289,7 +296,7 @@ async function callGemini(env, prompt, task) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYS }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: task === "gloss" ? 0.2 : 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
+            generationConfig: { temperature: task === "gloss" || task === "ko_fix" ? 0.2 : 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
           }),
         });
       } catch { lastErr = "시간 초과"; break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
@@ -351,6 +358,7 @@ const VALID = {
   rp_check: (r) => r && typeof r.grammar === "boolean" && typeof r.better === "string" && r.better.trim() && Array.isArray(r.errors),
   rp_translate: (r) => r && typeof r.en === "string" && /[A-Za-z]/.test(r.en) && !/[가-힣]/.test(r.en),
   weak_drill: (r) => r && Array.isArray(r.items) && r.items.filter((i) => i && i.ko && i.en).length >= 4,
+  ko_fix: (r) => r && Array.isArray(r.items) && r.items.length && r.items.every((i) => i && i.n && /[가-힣]/.test(i.ko)),
   review_add: (r) => r && Array.isArray(r.items) && r.items.length && r.items.every((i) => i && i.en && i.ko && i.natural),
   drill: (r) => r && Array.isArray(r.items) && r.items.length,
   dialogue: (r) => r && Array.isArray(r.lines) && r.lines.filter((l) => l && l.en).length >= 6,
@@ -406,6 +414,12 @@ async function callAI0(env, prompt, task, engine) {
     const backup = Promise.race([wait, gem.then(() => new Promise(() => {}), () => {})]).then(() => callCF(env, prompt, task, CF_BEST).then(tag("llama70b")));
     try { return await Promise.any([gem, backup]); } catch (e) { throw new Error((e.errors || [e]).map((x) => x.message).join(" / ") || "AI 실패"); } finally { clearTimeout(timer); }
   }
+  if (task === "ko_fix") {   // 복습 문제의 한국어: 저장되는 것이라 Gemini 만 씀(실패하면 다음에 다시)
+    if (!env.GEMINI_API_KEY) throw new Error("Gemini 키 없음");
+    const r = await callGemini(env, prompt, task);
+    if (!VALID.ko_fix(r) || hasBad(r)) throw new Error("내용 부족·깨짐");
+    return tag("gemini")(r);
+  }
   if (!FAST_TASKS.has(task)) {
     // 긴 생성(대화·영작 세트): Gemini 가 주 경로. Gemini 가 실패하거나 12초 안에 답이 없으면 Cloudflare(Llama 70B)로 백업을 시작해 먼저 온 유효한 답을 쓴다.
     const long = { maxTokens: 4000, timeout: 40000 };
@@ -449,6 +463,10 @@ async function handleAI(request, env) {
   // 입력 길이 제한
   for (const [k, v] of Object.entries(body)) if (typeof v === "string" && v.length > 1500) body[k] = v.slice(0, 1500);
 
+  if (body.task === "ko_fix") {   // 복습 문장 한 묶음(10개까지)
+    body.items = (Array.isArray(body.items) ? body.items : []).slice(0, 10).map((x, i) => ({ n: i + 1, en: String(x?.en || "").slice(0, 300), ko: String(x?.ko || "").slice(0, 300) })).filter((x) => /[A-Za-z]/.test(x.en));
+    if (!body.items.length) return json({ error: "문장이 필요합니다" }, 400);
+  }
   if (body.task === "gloss") {   // 단어 하나와 그 단어가 든 문장
     body.word = String(body.word || "").trim().slice(0, 60); body.sent = String(body.sent || "").trim().slice(0, 400);
     if (!/[A-Za-z]/.test(body.word) || !/[A-Za-z]/.test(body.sent)) return json({ error: "단어와 문장이 필요합니다" }, 400);

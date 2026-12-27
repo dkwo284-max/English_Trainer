@@ -594,18 +594,46 @@ function pickClick(b) {
   } else { const o = JSON.parse(b.dataset.wd), r = toggleWord(o); toast(r?.on ? "단어장에 담았어요" : "단어장에서 뺐어요"); }
   paintPicks();
 }
-/** 역할극에서 말한 그대로(받아쓰기 오류 포함) 뜻으로 저장된 문장 */
-const koRough = (w) => !w.del && !w.mastered && w.en && w.src === "역할극 한국어" && !w.koSaid;
-/** 영어 문장을 보고 만든 자연스러운 한국어 뜻. 못 만들면 "" */
-async function koFromEn(en, opts) {
-  const r = await ai("review_add", { text: en }, opts);
-  const ko = String(r.items?.[0]?.ko || "").trim();
-  return /[가-힣]/.test(ko) && !looksBroken(ko) ? ko : "";
-}
-/** 복습 문장의 뜻을 바꿈. 처음 뜻은 koSaid 에 남김 */
+// 복습 문제의 한국어 점검: koOk 에 점검을 마친 뜻을 적어 둠(뜻이 바뀌면 다시 점검). 처음 뜻은 koSaid 에 남김
+const koRough = (w) => !w.del && !w.mastered && w.en && hasKo(w) && w.koOk !== w.ko;
+/** 복습 문장의 뜻을 바꿈(점검 완료 표시 포함). 같은 저장 문장의 뜻도 맞춤 */
 function setKo(w, ko) {
-  Object.assign(w, { koSaid: w.koSaid || w.ko || "", ko, upd: nowIso() });
+  if (w.ko === ko) return Object.assign(w, { koOk: ko, upd: nowIso() });
+  Object.assign(w, { koSaid: w.koSaid || w.ko || "", ko, koOk: ko, upd: nowIso() });
   for (const sv of S.saved) if (norm(sv.en) === norm(w.en)) Object.assign(sv, { ko, upd: nowIso() });
+}
+/** 한 묶음(10개까지) 점검. 바뀐 것 [{en, from, to}] 를 돌려줌. 앱에 들어 있는 문장은 AI 없이 원래 뜻으로 */
+async function koCheck(rows, opts) {
+  const changed = [], ask = [];
+  const put = (id, ko) => {
+    const w = S.wrong.find((x) => x.id === id); if (!w) return;
+    if (ko !== w.ko) changed.push({ en: w.en, from: w.ko, to: ko });
+    setKo(w, ko);
+  };
+  for (const w of rows) { sentInfo(w.en); const own = sentMap.get(norm(w.en))?.ko; if (own) put(w.id, own); else ask.push({ id: w.id, en: w.en, ko: w.ko }); }
+  if (ask.length) {
+    const r = await ai("ko_fix", { items: ask.map(({ en, ko }) => ({ en, ko })) }, opts);
+    for (const it of r.items || []) {
+      const q = ask[it.n - 1], ko = String(it.ko || "").trim();
+      if (q && /[가-힣]/.test(ko) && !looksBroken(ko) && S.wrong.find((x) => x.id === q.id)?.ko === q.ko) put(q.id, ko);
+    }
+  }
+  return changed;
+}
+let koBusy = false, koLog = [];
+/** 점검 안 한 복습 문장을 max 묶음까지. onStep: 묶음마다 */
+async function koRun(max, opts, onStep) {
+  if (koBusy) return false; koBusy = true;
+  try {
+    const tried = new Set();
+    for (let i = 0; i < max; i++) {
+      const rows = S.wrong.filter((w) => koRough(w) && !tried.has(w.id)).slice(0, 10);
+      if (!rows.length) break;
+      rows.forEach((w) => tried.add(w.id));
+      koLog.push(...(await koCheck(rows, opts))); save(); onStep?.();
+    }
+  } finally { koBusy = false; }
+  return true;
 }
 /** 한국어 뜻이 없이 담긴 문장·단어의 뜻을 뒤에서 채움(연결돼 있을 때만, 조용히) */
 let fillT = 0, filling = false;
@@ -621,10 +649,7 @@ async function fillMissing() {
       const r = await ai("review_add", { text: left.map((w, i) => `${i + 1}. ${w.en}`).join("\n") }, { quiet: true });
       (r.items || []).forEach((it, i) => { const w = left.find((x) => norm(x.en) === norm(it.en)) || (r.items.length === left.length && left[i]); if (w && /[가-힣]/.test(it.ko || "")) set("wrong", w.id, it.ko); });
     }
-    for (const w of S.wrong.filter(koRough).slice(0, 8)) {
-      const ko = await koFromEn(w.en, { quiet: true }), row = S.wrong.find((x) => x.id === w.id);
-      if (ko && row) { setKo(row, ko); ch = true; }
-    }
+    await koRun(2, { quiet: true });   // 앱을 열 때마다 20문장씩 조용히
     for (const w of S.words.filter((x) => !x.ko).slice(0, 4)) {
       const r = w.ex ? await ai("gloss", { word: w.w, sent: w.ex, pub: sentInfo(w.ex).pub }, { quiet: true }) : await ai("word", { word: w.w }, { quiet: true });
       set("words", w.id, r.ko, w.ex && !w.exKo && r.sentKo ? { exKo: r.sentKo } : {}); const row = S.words.find((x) => x.id === w.id); if (row?.ko) lemmaFix(row, r);
@@ -875,8 +900,9 @@ function quiz(box, items, opts = {}) {
     if ($("#qKoFix", box)) $("#qKoFix", box).onclick = async () => {
       const b = $("#qKoFix", box); b.disabled = true; b.textContent = "다시 만드는 중…";
       try {
-        const ko = await koFromEn(it.en, { fresh: true });
-        if (!ko) throw new Error("뜻을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+        const r = await ai("ko_fix", { items: [{ en: it.en, ko: "" }] }, { fresh: true });
+        const ko = String(r.items?.[0]?.ko || "").trim();
+        if (!/[가-힣]/.test(ko) || looksBroken(ko)) throw new Error("뜻을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.");
         const row = S.wrong.find((x) => x.id === it._ref.id) || it._ref;
         setKo(row, ko); it.ko = ko; save();
         if (b.isConnected) { $("#qKo", box).textContent = ko; b.textContent = "✓ 고쳤어요"; }
@@ -2805,6 +2831,10 @@ function renderVault(v) {
         <div id="rvQ" style="margin-top:10px"><button class="btn primary big" id="rvGo">복습 시작</button></div>`
       : total ? `<div class="empty">✅ 오늘 복습 ${doneToday}문장 완료! (하루 최대 ${REVIEW_DAILY_CAP})<br><span class="small">남은 ${total}문장은 내일 이어서 나와요.</span></div>`
       : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 문장 옆 ‘＋ 복습’을 누른 문장, 아래에서 직접 넣은 문장이 여기로 들어와요.</span></div>`}</div>
+      ${S.wrong.some(koRough) || koLog.length ? `<div class="card" id="koCard"><div class="row spread"><b>한국어 문장 다듬기</b><span class="small muted">${S.wrong.filter(koRough).length ? `점검 전 ${S.wrong.filter(koRough).length}문장` : "모두 점검했어요"}</span></div>
+        <p class="small muted" style="margin:6px 0">AI가 영어 문장에 맞춰 어색한 한국어만 고쳐요. 영어 문장과 복습 기록은 그대로예요.</p>
+        ${S.wrong.some(koRough) ? `<button class="btn" id="koGo">지금 모두 다듬기</button>` : ""}
+        ${koLog.length ? `<details style="margin-top:8px"${S.wrong.some(koRough) ? "" : " open"}><summary class="small">고친 문장 ${koLog.length}개</summary>${koLog.slice(-40).reverse().map((c) => `<div class="item small"><div class="muted"><s>${esc(c.from)}</s></div><div>${esc(c.to)}</div><div class="muted" lang="en">${esc(c.en)}</div></div>`).join("")}</details>` : ""}</div>` : ""}
       <div class="card"><details id="rvAddBox"${S.wrong.length ? "" : " open"}><summary><b>＋ 복습 문장 직접 추가</b> <span class="small muted">따로 훈련하고 싶은 영어 문장</span></summary>
         <p class="small muted" style="margin:8px 0 6px">한 줄에 한 문장씩, 최대 10문장. AI가 뜻·문법·원어민 자연스러움을 검토한 뒤 고를 수 있게 보여 드려요.</p>
         <textarea class="text" id="rvAddIn" rows="4" placeholder="e.g. I'm keen to catch up sometime next week.&#10;Could you give me a hand with this?"></textarea>
@@ -2818,6 +2848,15 @@ function renderVault(v) {
       S.wrong = S.wrong.filter((x) => x.id !== b.dataset.delw); save(); renderVault(v);
     }));
     $("#rvAddGo").onclick = () => reviewAddCheck(v);
+    if ($("#koGo")) $("#koGo").onclick = async () => {
+      const b = $("#koGo"); b.disabled = true; b.innerHTML = '<span class="spinner"></span> 다듬는 중…';
+      const redraw = () => { if (b.isConnected) b.innerHTML = `<span class="spinner"></span> 다듬는 중… 남은 ${S.wrong.filter(koRough).length}문장`; };
+      try {
+        if (!(await koRun(20, {}, redraw))) toast("뒤에서 다듬는 중이에요. 잠시 뒤 다시 눌러 주세요");
+      } catch (e) { toast(e.message); }
+      if (b.isConnected && !$("#rvQ .quiz-prog")) renderVault(v);   // 복습을 푸는 중이면 화면을 바꾸지 않음
+      else if (b.isConnected) { b.disabled = false; b.textContent = "지금 모두 다듬기"; }
+    };
     $("#rvAddIn").oninput = (e) => { if (!e.target.value.trim()) rvAddCtx = null; };   // 다 지우고 새로 쓰면 일반 문장으로 검토
   } else if (vaultMode === "saved") {
     const list = f(S.saved, ["en", "ko", "src"]);

@@ -620,20 +620,41 @@ async function koCheck(rows, opts) {
   }
   return changed;
 }
-let koBusy = false, koLog = [];
-/** 점검 안 한 복습 문장을 max 묶음까지. onStep: 묶음마다 */
-async function koRun(max, opts, onStep) {
-  if (koBusy) return false; koBusy = true;
+let koLog = [], koJob = null, koMax = 0, koOpen = false;
+/** 점검 안 한 복습 문장을 max 묶음까지. 이미 도는 중이면 한도만 늘림. 진행 상황은 koJob 에 담아 화면에 보여 줌 */
+async function koRun(max, opts) {
+  koMax = Math.max(koMax, max);
+  if (koJob?.running) return koPaint();
+  const tried = new Set(), job = (koJob = { running: true, done: 0, fixed: 0, total: 0, err: "" });
   try {
-    const tried = new Set();
-    for (let i = 0; i < max; i++) {
-      const rows = S.wrong.filter((w) => koRough(w) && !tried.has(w.id)).slice(0, 10);
+    for (let i = 0; i < koMax; i++) {
+      const rest = S.wrong.filter((w) => koRough(w) && !tried.has(w.id)), rows = rest.slice(0, 10);
+      job.total = job.done + Math.min(rest.length, (koMax - i) * 10); koPaint();
       if (!rows.length) break;
       rows.forEach((w) => tried.add(w.id));
-      koLog.push(...(await koCheck(rows, opts))); save(); onStep?.();
+      const changed = await koCheck(rows, opts);
+      koLog.push(...changed); job.fixed += changed.length; job.done += rows.length; save(); koPaint();
     }
-  } finally { koBusy = false; }
-  return true;
+  } catch (e) { job.err = e.message; throw e; }
+  finally { job.running = false; koMax = 0; koPaint(); }
+}
+/** 다듬기 카드의 속: 전체 중 점검 완료 수, 진행 막대, 고친 문장 */
+function koView() {
+  const all = S.wrong.filter((w) => !w.del && !w.mastered && w.en && hasKo(w)).length, left = S.wrong.filter(koRough).length, j = koJob, run = !!j?.running;
+  const state = run ? `<span class="spinner"></span> 점검 중… <b>${j.done} / ${j.total}문장</b> 완료 · 고친 문장 ${j.fixed}개`
+    : j ? `${j.err ? `⚠️ 중간에 멈췄어요 (${esc(j.err)})<br>` : left ? "" : "✓ "}이번에 <b>${j.done}문장</b> 점검 · <b>${j.fixed}개</b> 고침${left ? ` · 남은 ${left}문장` : ""}` : "";
+  return `<div class="row spread"><b>한국어 문장 다듬기</b><span class="small muted">전체 ${all}문장 중 ${all - left} 완료</span></div>
+    <div class="quiz-prog" role="progressbar" aria-label="다듬기 진행" aria-valuemin="0" aria-valuemax="${all}" aria-valuenow="${all - left}"><i style="width:${all ? Math.round(((all - left) / all) * 100) : 100}%"></i></div>
+    <p class="small" role="status" style="margin:6px 0">${state || `<span class="muted">AI가 영어 문장에 맞춰 어색한 한국어만 고쳐요. 영어 문장과 복습 기록은 그대로예요.</span>`}</p>
+    ${left && !run ? `<button class="btn" id="koGo">남은 ${left}문장 다듬기</button>` : ""}
+    ${koLog.length ? `<details id="koList" style="margin-top:8px"${koOpen || (!left && !run) ? " open" : ""}><summary class="small">고친 문장 ${koLog.length}개</summary>${koLog.slice(-40).reverse().map((c) => `<div class="item small"><div class="muted"><s>${esc(c.from)}</s></div><div>${esc(c.to)}</div><div class="muted" lang="en">${esc(c.en)}</div></div>`).join("")}</details>` : ""}`;
+}
+function koPaint() {
+  const el = $("#koCard"); if (!el) return;
+  const d = $("#koList", el); if (d) koOpen = d.open;
+  el.innerHTML = koView();
+  const b = $("#koGo", el);
+  if (b) b.onclick = () => koRun(20, {}).catch((e) => toast(e.message));
 }
 /** 한국어 뜻이 없이 담긴 문장·단어의 뜻을 뒤에서 채움(연결돼 있을 때만, 조용히) */
 let fillT = 0, filling = false;
@@ -2831,10 +2852,7 @@ function renderVault(v) {
         <div id="rvQ" style="margin-top:10px"><button class="btn primary big" id="rvGo">복습 시작</button></div>`
       : total ? `<div class="empty">✅ 오늘 복습 ${doneToday}문장 완료! (하루 최대 ${REVIEW_DAILY_CAP})<br><span class="small">남은 ${total}문장은 내일 이어서 나와요.</span></div>`
       : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 문장 옆 ‘＋ 복습’을 누른 문장, 아래에서 직접 넣은 문장이 여기로 들어와요.</span></div>`}</div>
-      ${S.wrong.some(koRough) || koLog.length ? `<div class="card" id="koCard"><div class="row spread"><b>한국어 문장 다듬기</b><span class="small muted">${S.wrong.filter(koRough).length ? `점검 전 ${S.wrong.filter(koRough).length}문장` : "모두 점검했어요"}</span></div>
-        <p class="small muted" style="margin:6px 0">AI가 영어 문장에 맞춰 어색한 한국어만 고쳐요. 영어 문장과 복습 기록은 그대로예요.</p>
-        ${S.wrong.some(koRough) ? `<button class="btn" id="koGo">지금 모두 다듬기</button>` : ""}
-        ${koLog.length ? `<details style="margin-top:8px"${S.wrong.some(koRough) ? "" : " open"}><summary class="small">고친 문장 ${koLog.length}개</summary>${koLog.slice(-40).reverse().map((c) => `<div class="item small"><div class="muted"><s>${esc(c.from)}</s></div><div>${esc(c.to)}</div><div class="muted" lang="en">${esc(c.en)}</div></div>`).join("")}</details>` : ""}</div>` : ""}
+      ${S.wrong.some(koRough) || koJob ? `<div class="card" id="koCard"></div>` : ""}
       <div class="card"><details id="rvAddBox"${S.wrong.length ? "" : " open"}><summary><b>＋ 복습 문장 직접 추가</b> <span class="small muted">따로 훈련하고 싶은 영어 문장</span></summary>
         <p class="small muted" style="margin:8px 0 6px">한 줄에 한 문장씩, 최대 10문장. AI가 뜻·문법·원어민 자연스러움을 검토한 뒤 고를 수 있게 보여 드려요.</p>
         <textarea class="text" id="rvAddIn" rows="4" placeholder="e.g. I'm keen to catch up sometime next week.&#10;Could you give me a hand with this?"></textarea>
@@ -2848,16 +2866,7 @@ function renderVault(v) {
       S.wrong = S.wrong.filter((x) => x.id !== b.dataset.delw); save(); renderVault(v);
     }));
     $("#rvAddGo").onclick = () => reviewAddCheck(v);
-    if ($("#koGo")) $("#koGo").onclick = async () => {
-      const b = $("#koGo"); b.disabled = true; b.innerHTML = '<span class="spinner"></span> 다듬는 중…';
-      const redraw = () => { if (b.isConnected) b.innerHTML = `<span class="spinner"></span> 다듬는 중… 남은 ${S.wrong.filter(koRough).length}문장`; };
-      try {
-        if (!(await koRun(20, {}, redraw))) toast("뒤에서 다듬는 중이에요. 잠시 뒤 다시 눌러 주세요");
-      } catch (e) { toast(e.message); }
-      if (b.isConnected && !$("#rvQ .quiz-prog")) renderVault(v);   // 복습을 푸는 중이면 화면을 바꾸지 않음
-      else if (b.isConnected) { b.disabled = false; b.textContent = "지금 모두 다듬기"; }
-    };
-    $("#rvAddIn").oninput = (e) => { if (!e.target.value.trim()) rvAddCtx = null; };   // 다 지우고 새로 쓰면 일반 문장으로 검토
+    koPaint();
   } else if (vaultMode === "saved") {
     const list = f(S.saved, ["en", "ko", "src"]);
     body.innerHTML = list.length ? `<div class="row spread small muted" style="margin:0 2px"><span>${list.length}문장</span><span class="row" style="gap:6px"><button class="btn sm" id="svDict">🎧 받아쓰기</button><button class="btn sm" id="svQuiz">퀴즈</button></span></div><div id="svQ"></div><div class="card">${list.map((s) => `<div class="item"><div class="en">${tappable(s.en, s.key, s.ko)}</div><div class="ko">${esc(s.ko)}</div>${s.keyKo ? `<div class="keybox"><b>${esc(s.key)}</b> — ${esc(s.keyKo)} ${ygBtn(s.key)}${wdBtn(s.key, s.keyKo, s.en, s.ko)}</div>` : ""}<div class="acts">${sayBtns(s.en)}<span class="small muted" style="margin-left:auto">${esc(s.src || "")}</span><button class="act" data-dels="${s.id}">삭제</button></div>${svRvLine(s)}</div>`).join("")}</div>`

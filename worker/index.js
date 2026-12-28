@@ -285,7 +285,9 @@ JSON: {"items":[{"en":"...","ko":"...","note":"Korean: which meaning/structure i
 async function callGemini(env, prompt, task) {
   let lastErr = "";
   const fast = FAST_TASKS.has(task) && task !== "best";
-  for (const model of fast ? FAST : SLOW) {
+  // 한국어 다듬기는 짧은 줄 10개라 빠른 Flash 먼저(느린 모델을 30초 기다리다 멈추지 않게)
+  const order = task === "ko_fix" ? ["gemini-flash-latest", "gemini-4-hydrogen", "gemini-flash-lite-latest"] : fast ? FAST : SLOW;
+  for (const model of order) {
     for (let attempt = 0; attempt < 2; attempt++) {
       let r;
       try {
@@ -417,7 +419,9 @@ async function callAI0(env, prompt, task, engine) {
   if (task === "ko_fix") {   // 복습 문제의 한국어: 저장되는 것이라 Gemini 만 씀(실패하면 다음에 다시)
     if (!env.GEMINI_API_KEY) throw new Error("Gemini 키 없음");
     const r = await callGemini(env, prompt, task);
-    if (!VALID.ko_fix(r) || hasBad(r)) throw new Error("내용 부족·깨짐");
+    // 한 줄이 이상해도 묶음 전체를 버리지 않고 멀쩡한 줄만 돌려줌(안 돌아온 문장은 다음에 다시)
+    r.items = (Array.isArray(r?.items) ? r.items : []).filter((i) => i && i.n && /[가-힣]/.test(i.ko) && !hasBad(i));
+    if (!VALID.ko_fix(r)) throw new Error("내용 부족·깨짐");
     return tag("gemini")(r);
   }
   if (!FAST_TASKS.has(task)) {

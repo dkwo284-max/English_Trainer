@@ -286,10 +286,10 @@ async function callGemini(env, prompt, task) {
   let lastErr = "";
   const trace = [], t0 = Date.now(), mark = (model, why) => trace.push(`${model.replace("gemini-", "")} ${why} ${Math.round((Date.now() - t0) / 1000)}s`);   // 다듬기: 어느 모델에서 막혔는지
   const fast = FAST_TASKS.has(task) && task !== "best";
-  // 한국어 다듬기는 짧은 줄 10개라 빠른 Flash 먼저(느린 모델을 30초 기다리다 멈추지 않게)
-  const order = task === "ko_fix" ? ["gemini-flash-latest", "gemini-4-hydrogen", "gemini-flash-lite-latest"] : fast ? FAST : SLOW;
+  // 한국어 다듬기는 Flash-Lite 먼저: Flash 는 자주 과부하(503), Hydrogen 은 30초를 넘겨 끊김(2026-12-28 확인)
+  const order = task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : fast ? FAST : SLOW;
   for (const model of order) {
-    let noThink = !model.startsWith("gemini-4");   // 생각 끄기. 모델이 거절(400)하면 설정 없이 한 번 더
+    let noThink = !model.startsWith("gemini-4") && !model.includes("lite");   // 생각 끄기(Flash-Lite 는 이 설정을 400 으로 거절). 거절하면 설정 없이 한 번 더
     for (let attempt = 0; attempt < 2; attempt++) {
       let r;
       try {

@@ -289,6 +289,7 @@ async function callGemini(env, prompt, task) {
   // 한국어 다듬기는 짧은 줄 10개라 빠른 Flash 먼저(느린 모델을 30초 기다리다 멈추지 않게)
   const order = task === "ko_fix" ? ["gemini-flash-latest", "gemini-4-hydrogen", "gemini-flash-lite-latest"] : fast ? FAST : SLOW;
   for (const model of order) {
+    let noThink = !model.startsWith("gemini-4");   // 생각 끄기. 모델이 거절(400)하면 설정 없이 한 번 더
     for (let attempt = 0; attempt < 2; attempt++) {
       let r;
       try {
@@ -299,7 +300,7 @@ async function callGemini(env, prompt, task) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYS }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: task === "gloss" || task === "ko_fix" ? 0.2 : 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
+            generationConfig: { temperature: task === "gloss" || task === "ko_fix" ? 0.2 : 0.7, responseMimeType: "application/json", ...(noThink ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
           }),
         });
       } catch { lastErr = "시간 초과"; mark(model, lastErr); break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
@@ -309,7 +310,8 @@ async function callGemini(env, prompt, task) {
         try { const out = JSON.parse(text.replace(/^```json\s*|\s*```$/g, "")); mark(model, "ok"); if (task === "ko_fix" && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
         catch { lastErr = "AI 응답 형식 오류"; mark(model, lastErr); continue; }
       }
-      lastErr = `Gemini ${r.status}`; mark(model, lastErr);
+      lastErr = `Gemini ${r.status}`; mark(model, lastErr + (task === "ko_fix" && r.status === 400 ? ` (${String((await r.json().catch(() => null))?.error?.message || "").slice(0, 120)})` : ""));
+      if (r.status === 400 && noThink) { noThink = false; continue; }
       if (r.status === 429 || r.status >= 500) { await new Promise((res) => setTimeout(res, 500)); continue; }
       break;
     }

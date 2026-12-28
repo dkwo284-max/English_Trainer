@@ -284,6 +284,7 @@ JSON: {"items":[{"en":"...","ko":"...","note":"Korean: which meaning/structure i
 
 async function callGemini(env, prompt, task) {
   let lastErr = "";
+  const trace = [], t0 = Date.now(), mark = (model, why) => trace.push(`${model.replace("gemini-", "")} ${why} ${Math.round((Date.now() - t0) / 1000)}s`);   // 다듬기: 어느 모델에서 막혔는지
   const fast = FAST_TASKS.has(task) && task !== "best";
   // 한국어 다듬기는 짧은 줄 10개라 빠른 Flash 먼저(느린 모델을 30초 기다리다 멈추지 않게)
   const order = task === "ko_fix" ? ["gemini-flash-latest", "gemini-4-hydrogen", "gemini-flash-lite-latest"] : fast ? FAST : SLOW;
@@ -301,19 +302,19 @@ async function callGemini(env, prompt, task) {
             generationConfig: { temperature: task === "gloss" || task === "ko_fix" ? 0.2 : 0.7, responseMimeType: "application/json", ...(model.startsWith("gemini-4") ? {} : { thinkingConfig: { thinkingBudget: 0 } }), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
           }),
         });
-      } catch { lastErr = "시간 초과"; break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
+      } catch { lastErr = "시간 초과"; mark(model, lastErr); break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
       if (r.ok) {
         const d = await r.json();
         const text = d?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-        try { return JSON.parse(text.replace(/^```json\s*|\s*```$/g, "")); }
-        catch { lastErr = "AI 응답 형식 오류"; continue; }
+        try { const out = JSON.parse(text.replace(/^```json\s*|\s*```$/g, "")); mark(model, "ok"); if (task === "ko_fix" && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
+        catch { lastErr = "AI 응답 형식 오류"; mark(model, lastErr); continue; }
       }
-      lastErr = `Gemini ${r.status}`;
+      lastErr = `Gemini ${r.status}`; mark(model, lastErr);
       if (r.status === 429 || r.status >= 500) { await new Promise((res) => setTimeout(res, 500)); continue; }
       break;
     }
   }
-  throw new Error(lastErr || "AI 실패");
+  throw new Error((task === "ko_fix" ? trace.join(", ") : lastErr) || "AI 실패");
 }
 
 // ── Cloudflare Workers AI (같은 계정·키 불필요·빠름) ───────────

@@ -626,7 +626,7 @@ async function koRun(max, opts) {
   koMax = Math.max(koMax, max);
   if (koJob?.running) return koPaint();
   const tried = new Set(), job = (koJob = { running: true, done: 0, fixed: 0, total: 0, err: "" });
-  let fails = 0;
+  let fails = 0, lastFail = "";
   try {
     for (let i = 0; i < koMax; i++) {
       // 실패했던 문장은 뒤로 보내서 같은 자리에서 계속 막히지 않게
@@ -637,6 +637,7 @@ async function koRun(max, opts) {
       let changed;
       try { changed = await koCheck(rows, { ...opts, quiet: true }); fails = 0; }
       catch (e) {
+        lastFail = e.message;
         // 한 묶음이 실패해도 다음 묶음으로. 한도를 다 썼거나 연달아 3번 실패하면 멈춤
         rows.forEach((w) => (w.koTry = (w.koTry || 0) + 1)); save();
         if (++fails >= 3 || /한도|인터넷/.test(e.message)) throw e;
@@ -645,7 +646,7 @@ async function koRun(max, opts) {
       const ok = rows.filter((r) => { const w = S.wrong.find((x) => x.id === r.id); if (!w || !koRough(w)) return true; w.koTry = (w.koTry || 0) + 1; return false; });
       koLog.push(...changed); job.fixed += changed.length; job.done += ok.length; save(); koPaint();
     }
-    if (fails) job.err = "일부 문장은 AI가 답하지 못했어요. 다시 누르면 이어서 해요";
+    if (fails) job.err = `일부 문장은 AI가 답하지 못했어요. 다시 누르면 이어서 해요 · ${lastFail}`;
   } catch (e) { job.err = e.message; throw e; }
   finally { job.running = false; koMax = 0; koPaint(); }
 }

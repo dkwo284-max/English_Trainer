@@ -59,7 +59,9 @@ button.sc-ban { cursor: pointer; }
 .sc-unit summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
 .sc-unit[open] summary::after { transform: rotate(225deg); }
 .sc-ut { flex: 1; min-width: 0; } .sc-ut b, .sc-ut small { display: block; } .sc-ut small { font-size: 13px; } .sc-ut .sc-bar { height: 6px; margin: 6px 0 0; }
-.sc-unit > .btn { margin: 10px 0 4px; }
+.sc-ub { flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; } .sc-ub .btn, .sc-mb { min-height: 40px; } .sc-mb { display: flex; margin-top: 6px; } .sc-how { margin: 4px 0 0; }
+.sc-ml { margin: -9px -8px; padding: 9px 8px; border: 0; background: none; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; }
+.sc-it em { display: block; font-size: 13px; font-style: normal; color: var(--muted); } .sc-it em.now { color: var(--accent); font-weight: 600; }
 .sc-unit ul, .sc-miss, .sc-tried, .sc-flist { margin: 6px 0 0; padding: 0; list-style: none; }
 .sc-unit li, .sc-miss li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .sc-unit li:first-child, .sc-miss li:first-child { border-top: 0; }
 .sc-it, .sc-miss li > span { flex: 1; min-width: 0; } .sc-it small, .sc-miss small { display: block; font-size: 13.5px; color: var(--muted); }

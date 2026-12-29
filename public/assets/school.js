@@ -43,6 +43,10 @@ function mark(c, ok, taught) {
     c.box = (c.box || 0) + 1; if (c.box >= GAPS.length) { c.st = "learned"; c.due = ""; } else c.due = A.addDays(d, GAPS[c.box]);
   }
 }
+/** 오늘 물어보면 '내 말' 셈에 들어가는 표현인가(mark 와 같은 기준): 배웠고, 오늘 맞힌 적이 없고, 오늘 처음 배우거나 틀린 것이 아님 */
+const canAsk = (c) => !!c && !isMine(c) && c.od !== A.today() && ((c.o || 0) > 0 || (c.due || "") <= A.today());
+/** '내 말로 만들기'에서 물어볼 표현: 한 번만 더 맞히면 되는 것 먼저, 그다음 복습 날이 이른 순서 */
+const askable = (g, un) => BY[g.id].filter((x) => (un === undefined || x.un === un) && canAsk(itemSt(x))).sort((a, b) => { const p = itemSt(a), q = itemSt(b); return (q.o || 0) - (p.o || 0) || (p.due || "").localeCompare(q.due || "") || b.f - a.f || a.i - b.i; });
 /** 배우는 순서: 지금 학년부터 끝까지, 그다음 건너뛴 앞 학년 */
 const ring = () => { const i = D.indexOf(cur()); return [...D.slice(i), ...D.slice(0, i)]; };
 /** 새로 배울 표현 n개. 또래 표현 3 : 생활 표현 2 로 섞고, 한 단원 안에서는 자주 쓰는 것부터 */
@@ -249,8 +253,8 @@ function roomSpot(g) {
   const i = V.room.i, dg = `data-g="${g.id}"`, pic = roomPic(g, i), tk = ST().talk[g.id], e = ST().ex[g.id] || {};
   if (i === 4) return spot(pic, esc(g.talk.t), esc(Object.values(g.talk.who).join(", ")), `<small class="sc-nums">${tk === undefined ? "듣고 두 문제를 풀어요." : `두 문제 가운데 <b>${tk}</b>개 맞혔어요.`}</small>`, spotBtn("대화 듣기", "talk", dg, 1) + spotBtn("AI 또래와 말하기", "ai", dg), `data-sc="talk" ${dg}`);
   if (i === 5) return spot(pic, "학년말 시험", `네 가지 유형 ${EXAM[0]}문제. ${EXAM[1]}개 이상이면 통과예요.`, `<small class="sc-nums">${e.p ? `✓ ${dot(e.p)} 통과 · 최고 <b>${e.b}</b>/${EXAM[0]}` : e.n ? `${e.n}번 봤고 최고 <b>${e.b}</b>/${EXAM[0]}` : "언제든 볼 수 있어요."}</small>`, spotBtn(e.n ? "다시 보기" : "시험 보기", "exam", dg, 1) + spotBtn("마스터 조건 보기", "goal", ""), `data-sc="exam" ${dg}`);
-  const s = unitStat(g, i);
-  return spot(pic, esc(g.units[i].t.split(" — ")[0]), esc(g.can[i]), bar(s) + nums(s), spotBtn(s.seen ? "단원 수업 다시 하기" : "단원 수업 시작", "lesson", `${dg} data-u="${i}"`, 1) + spotBtn("표현 10개 보기", "list", `${dg} data-u="${i}"`), `data-sc="lesson" ${dg} data-u="${i}"`);
+  const s = unitStat(g, i), m = askable(g, i).length;
+  return spot(pic, esc(g.units[i].t.split(" — ")[0]), esc(g.can[i]), bar(s) + nums(s), (s.seen === s.n && m ? spotBtn("내 말로 만들기", "mine", `${dg} data-u="${i}"`, 1) : spotBtn(s.seen ? "단원 수업 다시 하기" : "단원 수업 시작", "lesson", `${dg} data-u="${i}"`, 1)) + spotBtn("표현 10개 보기", "list", `${dg} data-u="${i}"`), `data-sc="lesson" ${dg} data-u="${i}"`);
 }
 function groundsHtml(g) {
   const C = PIC.C, s = stat(g), on = ST().cur === g.id, nx = D[D.indexOf(g) + 1], go = nextRoom(g), dg = `data-g="${g.id}"`; if (V.room?.g !== g.id) V.room = { g: g.id, i: go };
@@ -294,11 +298,33 @@ function act(k, b) {
     place: () => startPlace(), first: () => enrol(D[0], "초등 1학년부터 시작해요"), up: () => { const n = D[D.indexOf(cur()) + 1]; if (n) enrol(n, `${gname(n)}이 됐어요`); }, enrol: () => enrol(G, `${gname(G)}으로 옮겼어요`),
     pin: () => choosePin(b.dataset.p), room: () => chooseRoom(+b.dataset.i), nav: () => V.map?.nav(+b.dataset.d), goal: () => $("#scGoal").scrollIntoView({ behavior: calm() ? "auto" : "smooth" }),
     list: () => { const d = $(`details[data-u="${G.id}${"abcd"[+b.dataset.u]}"]`); d.open = true; d.scrollIntoView({ behavior: calm() ? "auto" : "smooth" }); },
-    exam: () => startExam(G), grad: () => startGrad(b.dataset.s), dip: () => showDip(b.dataset.s), lesson: () => startLesson(G, +b.dataset.u), talk: () => talkSheet(G), info: () => infoSheet(), resume: () => A.render(), life: () => A.curMap(), gram: () => A.gramOpen(b.dataset.key),
+    exam: () => startExam(G), grad: () => startGrad(b.dataset.s), dip: () => showDip(b.dataset.s), lesson: () => startLesson(G, +b.dataset.u), mine: () => startMine(G, b.dataset.u), talk: () => talkSheet(G), info: () => infoSheet(), resume: () => A.render(), life: () => A.curMap(), gram: () => A.gramOpen(b.dataset.key),
     scene: () => { const sc = (window.SCENARIOS || []).find((x) => x.id === b.dataset.id); if (sc && window.ETGame) window.ETGame.play(sc); }, mono: () => A.openMono(b.dataset.id), ai: () => aiTalk(G) })[k]?.();
 }
-const bind = (el) => { el.onclick = (e) => { const b = e.target.closest("[data-sc]"); if (b && el.contains(b)) act(b.dataset.sc, b); }; };
+const bind = (el) => { el.onclick = (e) => { const b = e.target.closest("[data-sc]"); if (b?.closest("summary")) e.preventDefault(); if (b && el.contains(b)) act(b.dataset.sc, b); }; };
 function enrol(g, msg) { ST().cur = g.id; V.sel = g.id; V.room = null; ST().at = new Date().toISOString(); A.save(); if (msg) A.toast(msg); if (A.tab() === "school") toHash("school/" + g.id); else A.render(); scrollTo(0, 0); }
+
+// ── 내 말로 만들기 ───────────────────────────────────────
+/** 단원(또는 학년)에서 배운 표현을 바로 물어봄. 화면과 셈은 오늘 수업의 복습과 같음(app.js curSession → mark) */
+function startMine(g, u) {
+  const un = u === undefined ? undefined : +u, xs = askable(g, un).slice(0, 10);
+  if (!xs.length) {   // 오늘 물어볼 것이 없으면 그 단원을 열어 까닭을 보여 줌
+    if (un === undefined) return;
+    const d = $(`details[data-u="${g.id}${"abcd"[un]}"]`); if (d) { d.open = true; d.scrollIntoView({ behavior: calm() ? "auto" : "smooth" }); } return A.toast(mineSay(g, un));
+  }
+  A.curSession(xs.map((x) => ({ x, kind: "review" })), "내 말로 만들기", () => {
+    const own = xs.filter((x) => isMine(itemSt(x))).length, one = xs.filter((x) => itemSt(x).o === 1).length, no = xs.length - own - one, left = askable(g, un).length;
+    return [own && `<b>${own}개가 내 말이 됐어요.</b>`, one && `${one}개는 내일부터 한 번 더 바로 말하면 내 말이 돼요.`, no && `틀린 ${no}개는 내일 다시 물어봐요.`, left && `오늘 물어볼 표현이 ${left}개 더 있어요.`].filter(Boolean).join(" ");
+  });
+}
+/** 단원에서 내 말을 어떻게 채우는지, 지금 무엇을 하면 되는지 한 줄 */
+function mineSay(g, un) {
+  const s = unitStat(g, un), n = askable(g, un), one = n.filter((x) => itemSt(x).o).length, wait = s.seen - s.own - n.length;
+  return n.length ? `다른 날 두 번 이어서 바로 말하면 내 말이 돼요. ${one === n.length ? `오늘 ${one}개는 한 번만 더 말하면 돼요.` : `오늘 ${n.length}개를 물어볼 수 있어요.${one ? ` 그중 ${one}개는 한 번만 더 말하면 돼요.` : ""}`}`
+    : wait ? `오늘 물어볼 것은 다 했어요. 내일부터 ${wait}개를 다시 물어봐요.` : s.own === s.n ? "이 단원은 모두 내 말이에요." : "단원 수업을 들으면 다음 날부터 여기서 내 말로 만들 수 있어요.";
+}
+/** 표현마다 내 말까지 얼마나 남았는지. 오늘 처음 물어보는 것은 단원 설명에 있으니 비워 둠 */
+const mineRow = (c) => { if (!c || isMine(c)) return ""; const now = canAsk(c), t = c.o ? `두 번 중 한 번 말했어요. ${now ? "오늘" : "내일부터"} 한 번 더` : now ? "" : "내일부터 물어봐요"; return t && `<em class="${now ? "now" : ""}">${t}</em>`; };
 
 // ── 학교 지도 ───────────────────────────────────────────
 function view(box, sub) {
@@ -323,20 +349,21 @@ function mapHtml() {
     <div class="card"><h3>생활 표현 600개</h3><p class="small muted sc-p">어른의 생활에 필요한 표현(집안일, 병원, 회사 등) 24개 단원도 학년마다 나눠 함께 배워요. 하루 새 표현 10개 가운데 6개가 또래 표현, 4개가 생활 표현이에요.</p><button class="btn sm" data-sc="life">생활 단원과 문법 전체 보기</button></div>`;
 }
 function gradeHtml(g) {
-  const s = stat(g), on = ST().cur === g.id, nx = D[D.indexOf(g) + 1], ck = (ok) => `<span class="sc-ck ${ok ? "on" : ""}" aria-hidden="true">${ok ? "✓" : ""}</span>`, ic = (c) => (isMine(c) ? ["own", "✓", "내 말"] : c ? ["seen", "·", "배우는 중"] : ["new", "", "아직"]);
+  const s = stat(g), mine = askable(g).length, on = ST().cur === g.id, nx = D[D.indexOf(g) + 1], ck = (ok) => `<span class="sc-ck ${ok ? "on" : ""}" aria-hidden="true">${ok ? "✓" : ""}</span>`, ic = (c) => (isMine(c) ? ["own", "✓", "내 말"] : c ? ["seen", "·", "배우는 중"] : ["new", "", "아직"]);
   const lifeU = g.life.map((id) => { const i = (window.CURRICULUM || []).findIndex((u) => u.id === id), u = (window.CURRICULUM || [])[i]; return u && { i, u, n: u.items.filter((_, k) => A.S.cur.items[`${id}-${String(k + 1).padStart(2, "0")}`]).length }; }).filter(Boolean);
   const scs = g.sc.map((id) => (window.SCENARIOS || []).find((x) => x.id === id)).filter(Boolean), mos = g.mo.map((id) => (window.MONOLOGUES || []).find((x) => x.id === id)).filter(Boolean);
   return `<button class="lnk sc-back" data-sc="map">‹ ${MAPNAME}</button>
     ${PIC ? groundsHtml(g) : `<section class="card sc-card"><div class="sc-ban">${banner(g.sch)}<span class="sc-tag">${gname(g)}${s.master ? " ★ 마스터" : s.pass ? " · 시험 통과" : ""}</span></div><div class="sc-in"><h2>${esc(g.t)}</h2><p class="small muted sc-p">${peer(g)}</p>${bar(s)}${legend(s)}
       ${s.pass && on && nx ? `<button class="btn primary big" data-sc="up">${gname(nx)}으로 올라가기</button>` : on ? `<button class="btn primary big" data-sc="go">오늘 수업 하기</button>` : `<button class="btn primary big" data-sc="enrol" data-g="${g.id}">이 학년부터 배우기</button>`}</div></section>`}
     <div class="card" id="scGoal"><h3>이 학년 마스터까지</h3>${PIC ? `<p class="small muted sc-p">${esc(g.t)}. ${peer(g)}</p>` : ""}
-      <div class="sc-goal">${ck(s.own >= NEED)}<span><b>표현 ${NEED}개를 내 말로</b> <span class="small muted">지금 ${s.own}개. 다른 날 두 번 이어서 바로 말하면 내 말이 돼요.</span></span></div>
+      <div class="sc-goal">${ck(s.own >= NEED)}<span><b>표현 ${NEED}개를 내 말로</b> <span class="small muted">지금 ${s.own}개. 다른 날 두 번 이어서 바로 말하면 내 말이 돼요.</span>${mine ? `<button class="btn sm hot sc-mb" data-sc="mine" data-g="${g.id}">내 말로 만들기 (${mine > 10 ? `오늘 ${mine}개 중 10개` : `${mine}개`})</button>` : ""}</span></div>
       <div class="sc-goal">${ck(s.pass)}<span><b>학년말 시험 ${EXAM[1]}/${EXAM[0]} 이상</b> <span class="small muted">${s.ex.n ? `${s.ex.n}번 봤고 최고 ${s.ex.b}점.` : "듣기, 대화, 빈칸, 말하기."} 언제든 볼 수 있어요.</span></span></div>
       <button class="btn ${!s.pass && s.seen >= 30 ? "primary" : ""}" data-sc="exam" data-g="${g.id}" style="margin-top:8px">학년말 시험 ${s.ex.n ? "다시 " : ""}보기</button></div>
-    <div class="card"><h3>마치면 이런 말을 할 수 있어요</h3>${g.units.map((u, ui) => { const xs = BY[g.id].filter((x) => x.un === ui), own = xs.filter((x) => isMine(itemSt(x))).length, seen = xs.filter((x) => itemSt(x)).length, key = g.id + "abcd"[ui];
-      return `<details class="sc-unit" data-u="${key}" ${V.open[key] ? "open" : ""}><summary><span class="sc-ut"><b>${esc(g.can[ui])}</b><small class="muted">${esc(u.t)} · 내 말 ${own}/${xs.length}</small>${bar({ own, seen, n: xs.length })}</span></summary>
-        <button class="btn sm primary" data-sc="lesson" data-g="${g.id}" data-u="${ui}">단원 수업 (듣기, 빈칸, 말하기)</button>
-        <ul>${xs.map((x) => { const [c, m, l] = ic(itemSt(x)), st = `<span class="sc-ic ${c}" title="${l}" aria-label="${l}">${m}</span>`; return `<li>${PIC ? `<span class="sc-lp">${still(PIC.T.propIcon(beat(x).props[0]))}${c === "new" ? "" : st}</span>` : st}<span class="sc-it"><b>${esc(x.e)}</b> ${freq(x)}${nz(x)}<small>${esc(x.k)}</small></span><button class="act" data-say="${esc(x.x)}" aria-label="${esc(x.e)} 예문 듣기">🔊</button></li>`; }).join("")}</ul></details>`; }).join("")}
+    <div class="card"><h3>마치면 이런 말을 할 수 있어요</h3>${g.units.map((u, ui) => { const xs = BY[g.id].filter((x) => x.un === ui), own = xs.filter((x) => isMine(itemSt(x))).length, seen = xs.filter((x) => itemSt(x)).length, key = g.id + "abcd"[ui], n = askable(g, ui).length, at = `data-g="${g.id}" data-u="${ui}"`;
+      return `<details class="sc-unit" data-u="${key}" ${V.open[key] ? "open" : ""}><summary><span class="sc-ut"><b>${esc(g.can[ui])}</b><small class="muted">${esc(u.t)} · <button class="sc-ml" data-sc="mine" ${at} aria-label="내 말 ${own}/${xs.length}, ${n ? `${n}개 내 말로 만들기` : "채우는 방법 보기"}">내 말 ${own}/${xs.length} ›</button></small>${bar({ own, seen, n: xs.length })}</span></summary>
+        <div class="row sc-ub">${n ? `<button class="btn sm primary" data-sc="mine" ${at}>내 말로 만들기 (${n}개)</button>` : ""}<button class="btn sm ${n || seen === xs.length ? "" : "primary"}" data-sc="lesson" ${at}>단원 수업 (듣기, 빈칸, 말하기)</button></div>
+        <p class="small muted sc-how">${mineSay(g, ui)}</p>
+        <ul>${xs.map((x) => { const [c, m, l] = ic(itemSt(x)), st = `<span class="sc-ic ${c}" title="${l}" aria-label="${l}">${m}</span>`; return `<li>${PIC ? `<span class="sc-lp">${still(PIC.T.propIcon(beat(x).props[0]))}${c === "new" ? "" : st}</span>` : st}<span class="sc-it"><b>${esc(x.e)}</b> ${freq(x)}${nz(x)}<small>${esc(x.k)}</small>${mineRow(itemSt(x))}</span><button class="act" data-say="${esc(x.x)}" aria-label="${esc(x.e)} 예문 듣기">🔊</button></li>`; }).join("")}</ul></details>`; }).join("")}
       <p class="small muted sc-key">${freq({ f: 3 })} 아주 자주 ${freq({ f: 2 })} 자주 ${freq({ f: 1 })} 가끔 <button class="lnk small" data-sc="info">무슨 기준인가요?</button></p></div>
     <div class="card" ${PIC ? "hidden" : ""}><h3>또래의 대화</h3><button class="sc-row" data-sc="talk" data-g="${g.id}"><span><b>${esc(g.talk.t)}</b><small>${esc(Object.values(g.talk.who).join(", "))} · 듣고 두 문제 풀기</small></span><em>${ST().talk[g.id] === undefined ? "듣기" : `${ST().talk[g.id]}/2`}</em></button>
       <button class="sc-row" data-sc="ai" data-g="${g.id}"><span><b>AI 또래와 말하기</b><small>${esc(g.ai.split(". ")[0].replace(/\.$/, ""))}</small></span><em>시작</em></button></div>
@@ -433,7 +460,7 @@ function finish(v) {
   if (r.k === "lesson") {
     const say1 = r.res.filter((a) => a.q.ty === "say" && !a.q.re), k = say1.filter((a) => a.ok).length, nu = r.un + 1;
     if (!ST().cur && !ST().placed) { ST().cur = r.g.id; ST().at = new Date().toISOString(); A.save(); }   // 학년을 안 정하고 수업부터 들었으면 그 학년으로
-    v.innerHTML = `<button class="lnk sc-back" data-sc="grade" data-g="${r.g.id}">‹ ${gname(r.g)}</button><div class="card sc-end">${PIC ? `<div class="sc-ban in">${shot({ place: PIC.B[r.g.id]["abcd"[r.un]][0], npc: PIC.C.friends(r.g.id)[r.un % 2], mood: "joy", wide: 1 })}</div>` : ""}<h2>단원 수업 끝</h2><p class="sc-p"><b>${k}/${say1.length}</b>개를 바로 말했어요. 내일 수업에서 다시 물어볼게요. 다른 날 두 번 이어서 말하면 내 말이 돼요.</p>${miss}
+    v.innerHTML = `<button class="lnk sc-back" data-sc="grade" data-g="${r.g.id}">‹ ${gname(r.g)}</button><div class="card sc-end">${PIC ? `<div class="sc-ban in">${shot({ place: PIC.B[r.g.id]["abcd"[r.un]][0], npc: PIC.C.friends(r.g.id)[r.un % 2], mood: "joy", wide: 1 })}</div>` : ""}<h2>단원 수업 끝</h2><p class="sc-p"><b>${k}/${say1.length}</b>개를 바로 말했어요. 내일부터 오늘 수업이나 교실의 '내 말로 만들기'에서 다시 물어볼게요. 다른 날 두 번 이어서 바로 말하면 내 말이 돼요.</p>${miss}
       ${nu < 4 ? `<button class="btn primary big" data-sc="lesson" data-g="${r.g.id}" data-u="${nu}">다음 단원: ${esc(r.g.units[nu].t)}</button>` : ""}<button class="btn big" data-sc="grade" data-g="${r.g.id}">${gname(r.g)} 교실로</button></div>`;
     V.g = r.g.id; return bind(v);
   }
@@ -477,7 +504,7 @@ function infoSheet() {
     <h3>학년을 나눈 기준</h3><p>미국 학생들이 어느 학년에 그 말을 아는지 시험으로 잰 연구(Brysbaert와 Biemiller, 2017)와 몇 살에 익혔는지 물은 연구(Kuperman 외, 2012)를 참고했어요. 그 위에 나이마다 실제로 하는 말(놀이, 친구 문제, 진로, 토론, 회의)을 주제로 묶었어요. 정부가 정한 등급이나 공인 시험은 아니에요.</p>
     <h3>자주 쓰는 말인지 확인한 방법</h3><p>원어민이 실제로 말한 기록 약 1,680만 단어에서 ${items.length}개를 하나씩 세었어요. 부모와 아이의 대화, 전화 통화, 얼굴을 보고 한 대화, 시트콤 대본, 회의, 최근 몇 년의 팟캐스트예요.</p>
     <ul class="sc-flist">${[3, 2, 1].map((f) => `<li>${freq({ f })} <b>${F[f][0]}</b> ${F[f][1]} <span class="muted">${n(f)}개</span></li>`).join("")}</ul>
-    <h3>마스터의 뜻</h3><p>'내 말'은 다른 날 두 번 이어서 바로 말한 표현이에요. 한 학년의 표현 40개 가운데 ${NEED}개를 내 말로 만들고 학년말 시험에서 ${EXAM[1]}/${EXAM[0]} 이상을 받으면 마스터예요. 졸업 시험은 ${GRAD[1]}/${GRAD[0]} 이상이에요.</p>
+    <h3>마스터의 뜻</h3><p>'내 말'은 다른 날 두 번 이어서 바로 말한 표현이에요. 단원의 '내 말로 만들기', 오늘 수업의 복습, 학년말 시험의 말하기에서 채워져요. 한 학년의 표현 40개 가운데 ${NEED}개를 내 말로 만들고 학년말 시험에서 ${EXAM[1]}/${EXAM[0]} 이상을 받으면 마스터예요. 졸업 시험은 ${GRAD[1]}/${GRAD[0]} 이상이에요.</p>
     <h3>알아 두세요</h3><p>같은 나이 원어민은 여기 있는 표현보다 훨씬 많은 단어를 알아요. 졸업은 그 단계에서 자주 쓰는 표현을 알아듣고 바로 말할 수 있다는 뜻이에요. 셈에 쓴 기록은 대부분 미국 영어예요. <span class="sc-nz">NZ</span> 표시는 뉴질랜드에서 흔한 쓰임을 설명에 따로 적은 것으로, 센 결과가 아니에요.</p>
     <p class="small muted">센 자료: AO-CHILDES, Switchboard, Santa Barbara Corpus, AMI Meeting Corpus, 시트콤 대본(Friends, Seinfeld), Overheard in New York, 공개된 팟캐스트 녹취록</p></div>`);
 }

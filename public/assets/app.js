@@ -802,8 +802,9 @@ document.addEventListener("click", (e) => {
 });
 
 // ── 시트(단어·변환) ─────────────────────────────────────
-function openSheet(html) { $("#sheetBody").innerHTML = html; $("#sheet").hidden = false; document.body.style.overflow = "hidden"; }
-function closeSheet() { closeQuick(); $("#sheet").hidden = true; document.body.style.overflow = ""; window.speechSynthesis?.cancel(); }
+function openSheet(html) { sheetDone = null; $("#sheetBody").innerHTML = html; $("#sheet").hidden = false; document.body.style.overflow = "hidden"; }
+let sheetDone = null;   // 창을 닫을 때 한 번 할 일(수업 중간에 닫아도 뒤 화면의 숫자를 새로 그림)
+function closeSheet() { closeQuick(); $("#sheet").hidden = true; document.body.style.overflow = ""; window.speechSynthesis?.cancel(); const f = sheetDone; sheetDone = null; f?.(); }
 
 function openTools(tab = "word", prefill = "") {
   openSheet(`<h2 style="margin-bottom:6px">도구</h2>
@@ -2180,7 +2181,7 @@ function curAfterRender(tab, v) {
 }
 const curMoreToday = () => { S.cur.extra[today()] = (S.cur.extra[today()] || 0) + 1; save(); curSession(); };
 /** 한 번의 학습(복습 먼저, 그다음 새 표현). 표현마다: 한국어 뜻 → 🎙 영어로 말하기(음성 채점) → 정답·예문 → 모르면 훈련 2단계 */
-function curSession(queueIn, title) {
+function curSession(queueIn, title, endNote) {
   const t = curTodayLeft();
   let queue = queueIn;
   if (!queue) {   // 새 표현 사이에 오늘의 문법을 끼워 넣어 자연스럽게 같이 훈련
@@ -2221,6 +2222,7 @@ function curSession(queueIn, title) {
       if (settled) return; settled = true; lastOk = ok;
       prev = S.cur.items[x.id] ? JSON.parse(JSON.stringify(S.cur.items[x.id])) : null;
       if (kind !== "test" || !ok || x.sch) curMark(x, ok);
+      sheetDone = render;
       ok ? res.ok++ : res.bad++; school((s) => s.stripDone(box, ok));
       $("#curMic").disabled = true; $("#curHintBtn").disabled = true; $("#curIdk").disabled = true; if ($("#curIn")) $("#curIn").disabled = true;
       $("#curAns").innerHTML = `${x.g ? `<div class="cur-ans ${ok ? "ok" : "bad"}"><div class="small">${ok ? "✓ 맞았어요" : "이렇게 말해요"}</div><div class="en"><b>${tappable(x.e, x.hl, x.k)}</b></div><div class="acts">${sayBtns(x.e)}${rvBtn(x.e, x.k)}</div>${x.n ? `<div class="small muted">💡 ${esc(x.n)}</div>` : ""}
@@ -2272,9 +2274,9 @@ function curSession(queueIn, title) {
     const t2 = curTodayLeft();
     const gq = queue.filter((q) => q.x.g), gs = [...new Set(gq.map((q) => q.x.gs.name))];
     box.innerHTML = `<div class="result ok" style="text-align:center"><div class="score">${res.ok}/${queue.length}</div><p>${title ? "끝!" : "오늘 학습 끝!"} 바로 말한 표현 ${res.ok}개, 훈련한 표현 ${res.bad}개</p>${gq.length ? `<p class="small">🧩 오늘의 문법 ${gq.length}문장 · ${esc(gs.join(", "))}</p>` : ""}
-      <p class="small muted">훈련한 표현은 1·3·7·14·30일 뒤에 다시 물어봐요.${queue.some((y) => y.x.sch) ? " 바로 말한 학교 표현은 3일 뒤 한 번 더 확인해요." : ""}${t2.left ? ` 아직 ${t2.left}개 남았어요.` : ""}</p></div>
+      <p class="small muted">${endNote ? endNote() : `훈련한 표현은 1·3·7·14·30일 뒤에 다시 물어봐요.${queue.some((y) => y.x.sch) ? " 바로 말한 학교 표현은 3일 뒤 한 번 더 확인해요." : ""}${t2.left ? ` 아직 ${t2.left}개 남았어요.` : ""}`}</p></div>
       <div class="row" style="gap:6px;margin-top:10px">${!queueIn && !t2.left ? '<button class="btn" id="curMore2">+10개 더</button>' : ""}<button class="btn primary big" id="curClose" style="flex:1">닫기</button></div>`;
-    $("#curClose").onclick = () => { closeSheet(); render(); };
+    $("#curClose").onclick = () => { sheetDone = render; closeSheet(); };
     const m2 = $("#curMore2"); if (m2) m2.onclick = curMoreToday;
   };
   step();

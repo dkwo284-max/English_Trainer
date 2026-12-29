@@ -601,7 +601,12 @@ function setKo(w, ko) {
   if (w.ko === ko) return Object.assign(w, { koOk: ko, upd: nowIso() });
   Object.assign(w, { koSaid: w.koSaid || w.ko || "", ko, koOk: ko, upd: nowIso() });
   for (const sv of S.saved) if (norm(sv.en) === norm(w.en)) Object.assign(sv, { ko, upd: nowIso() });
+  for (const el of document.querySelectorAll("[data-wko]")) if (el.dataset.wko === w.id) {   // 화면에 떠 있는 목록·문제의 뜻도 바로 바꿈
+    el.textContent = ko; const en = el.closest(".item")?.querySelector(".en[data-ko], .en [data-ko]"); if (en) en.dataset.ko = ko;
+  }
 }
+/** 복습 문제의 뜻을 저장된 것과 맞춤(푸는 사이에 다듬기로 바뀌었을 수 있음) */
+const freshKo = (it) => { const w = it._ref && S.wrong.find((x) => x.id === it._ref.id); if (w && hasKo(w)) it.ko = w.ko; return it; };
 /** 한 묶음(10개까지) 점검. 바뀐 것 [{en, from, to}] 를 돌려줌. 앱에 들어 있는 문장은 AI 없이 원래 뜻으로 */
 async function koCheck(rows, opts) {
   const changed = [], ask = [];
@@ -912,12 +917,12 @@ function quiz(box, items, opts = {}) {
       opts.onDone?.(ok, items.length);
       return;
     }
-    const it = items[i];
+    const it = freshKo(items[i]);
     const ctx = opts.context ? items.slice(0, i).map((p) => `<div><b>${esc(p.sp || "")}</b>${tappable(p.en, "", p.ko)}</div>`).join("") : "";
     box.innerHTML = `
       ${opts.compact ? "" : `<div class="row spread small muted"><span>${i + 1} / ${items.length}</span>${it.sp ? `<span class="tag">${esc(it.sp)} 차례</span>` : ""}</div><div class="quiz-prog"><i style="width:${(i / items.length) * 100}%"></i></div>`}
       ${ctx ? `<div class="ctx en">${ctx}</div>` : ""}
-      <div class="q-ko"><span id="qKo">${esc(it.ko)}</span>${it._ref ? ` <button type="button" class="act" id="qKoFix">뜻이 이상해요</button>` : ""}</div>
+      <div class="q-ko"><span id="qKo"${it._ref ? ` data-wko="${esc(it._ref.id)}"` : ""}>${esc(it.ko)}</span>${it._ref ? ` <button type="button" class="act" id="qKoFix">뜻이 이상해요</button>` : ""}</div>
       ${it.hint ? `<details class="small muted" style="margin-bottom:8px"><summary>힌트</summary>${esc(it.hint)}</details>` : ""}
       <textarea rows="2" id="qIn" placeholder="영어로 써 보세요 (또는 🎙로 말하기)" autocapitalize="sentences"></textarea>
       <div class="row" style="margin-top:8px"><button class="btn" id="qMic">🎙 말하기</button><button class="btn ghost" id="qSkip">모르겠어요</button><button class="btn primary" id="qGo" style="flex:1">확인</button></div>
@@ -947,7 +952,7 @@ function quiz(box, items, opts = {}) {
     inp.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#qGo", box).click(); } };
 
     async function judge(mine, skipped = false) {
-      const res = $("#qRes", box);
+      const res = $("#qRes", box); freshKo(it);
       ["#qGo", "#qMic", "#qSkip"].forEach((s) => ($(s, box).disabled = true));
       let r = null;
       if (!skipped) {
@@ -2862,7 +2867,7 @@ function renderVault(v) {
     const accTxt = (w) => { const st = rvStats(w); return st.acc == null ? "아직 복습 전" : `정답률 ${st.acc}% (${st.okc}/${st.reps})`; };
     body.innerHTML = `<div class="card">${due.length ? `<div class="row spread"><h3>오늘 복습 ${due.length}문장</h3><span class="small muted">하루 최대 ${REVIEW_DAILY_CAP}문장</span></div>
         <p class="small muted" style="margin:4px 0 0">자주 틀린 문장 → 처음 보는 문장 → 오래 안 본 문장 순서로 나와요. 많이 맞힌 문장일수록 뒤로 가고 다음 복습까지 간격도 길어져요.${pushed ? ` 나머지 <b>${pushed}</b>문장은 내일 이후로 밀려요.` : ""}</p>
-        <div class="rvlist">${due.slice(0, 5).map((w) => `<div class="small">${tag(w)} ${esc(w.ko)}</div>`).join("")}${due.length > 5 ? `<div class="small muted">… 외 ${due.length - 5}문장</div>` : ""}</div>
+        <div class="rvlist">${due.slice(0, 5).map((w) => `<div class="small">${tag(w)} <span data-wko="${esc(w.id)}">${esc(w.ko)}</span></div>`).join("")}${due.length > 5 ? `<div class="small muted">… 외 ${due.length - 5}문장</div>` : ""}</div>
         <div id="rvQ" style="margin-top:10px"><button class="btn primary big" id="rvGo">복습 시작</button></div>`
       : total ? `<div class="empty">✅ 오늘 복습 ${doneToday}문장 완료! (하루 최대 ${REVIEW_DAILY_CAP})<br><span class="small">남은 ${total}문장은 내일 이어서 나와요.</span></div>`
       : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 문장 옆 ‘＋ 복습’을 누른 문장, 아래에서 직접 넣은 문장이 여기로 들어와요.</span></div>`}</div>
@@ -2872,7 +2877,7 @@ function renderVault(v) {
         <textarea class="text" id="rvAddIn" rows="4" placeholder="e.g. I'm keen to catch up sometime next week.&#10;Could you give me a hand with this?"></textarea>
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="rvAddGo">검토하기</button><span class="small muted" id="rvAddMsg"></span></div>
         <div id="rvAddOut"></div></details></div>
-      ${waiting.length ? `<div class="card"><div class="row spread"><h3>대기 중 ${waiting.length}</h3><span class="small muted">완전히 익힘 ${mastered}</span></div>${waiting.slice(0, 40).map((w) => `<div class="item"><div class="row spread"><span class="small muted">${esc(w.due)} 복습 · ${accTxt(w)} ${tag(w)}</span><button class="act" style="flex-shrink:0;white-space:nowrap" data-delw="${w.id}">${w.saved ? "복습 제외" : "삭제"}</button></div><div class="ko" style="color:var(--text)">${hasKo(w) ? esc(w.ko) : '<span class="muted">한국어 뜻을 찾는 중이에요. 찾으면 복습에 나와요</span>'}</div><div class="en">${tappable(w.en, "", w.ko)}</div>${w.mine ? `<div class="small muted">${w.manual ? "처음 쓴 문장" : "내 답"}: ${esc(w.mine)}</div>` : ""}</div>`).join("")}</div>` : ""}`;
+      ${waiting.length ? `<div class="card"><div class="row spread"><h3>대기 중 ${waiting.length}</h3><span class="small muted">완전히 익힘 ${mastered}</span></div>${waiting.slice(0, 40).map((w) => `<div class="item"><div class="row spread"><span class="small muted">${esc(w.due)} 복습 · ${accTxt(w)} ${tag(w)}</span><button class="act" style="flex-shrink:0;white-space:nowrap" data-delw="${w.id}">${w.saved ? "복습 제외" : "삭제"}</button></div><div class="ko" style="color:var(--text)">${hasKo(w) ? `<span data-wko="${esc(w.id)}">${esc(w.ko)}</span>` : '<span class="muted">한국어 뜻을 찾는 중이에요. 찾으면 복습에 나와요</span>'}</div><div class="en">${tappable(w.en, "", w.ko)}</div>${w.mine ? `<div class="small muted">${w.manual ? "처음 쓴 문장" : "내 답"}: ${esc(w.mine)}</div>` : ""}</div>`).join("")}</div>` : ""}`;
     if ($("#rvGo")) $("#rvGo").onclick = () => quiz($("#rvQ"), due.map((w) => ({ ko: w.ko, en: w.en, _ref: w })), { kind: "review", onDone: () => render() });
     body.querySelectorAll("[data-delw]").forEach((b) => (b.onclick = () => {
       const w = S.wrong.find((x) => x.id === b.dataset.delw);

@@ -3,7 +3,7 @@
  *  ETScene.thumb(place, opt)  : 같은 장면을 인물 쪽으로 잘라 낸 작은 그림
  *  ETScene.prop("cal:FRI")    : 대사에 맞춰 나오는 소품(120×120, 가운데 0,0). ":" 뒤는 소품에 적히는 글자
  *  ETScene.town(time)         : 홈 동네 지도(TW×TH). 건물은 bld, 자리는 SPOTS
- *  ETScene.campus(kind, time) : 원어민 학교 띠 그림(390×150). kind e 초등·m 중등·h 고등·c 대학
+ *  ETScene.campus(kind, time) : 원어민 학교 띠 그림(390×150). kind e 초등·m 중등·h 고등·c 대학·w 회사
  *  표정·말하기·날씨는 인물(.npc)의 data-mood·data-talk·data-wave, 장면(svg)의 data-wx 속성만 바꾸면 되고 모양은 game.css 가 고른다 */
 window.ETScene = (() => {
 "use strict";
@@ -441,6 +441,7 @@ const PUPIL = {
   m: G("translate(330 119) scale(.45)", person({ skin: "#f3cfb3", hair: "pony", hairC: "#a4552c", top: "#e07f4a", out: "hoodie" }, 'data-mood="happy"')),
   h: G("translate(330 117) scale(.45)", person({ skin: "#c98f68", hair: "crop", hairC: "#1f1512", top: "#27476b", out: "suit", tie: "#c0392b" }, 'data-mood="happy"')),
   c: G("translate(330 116) scale(.45)", person({ skin: "#f2c9a5", hair: "long", hairC: "#2a1d1a", top: "#4f7d62", out: "cardigan", inner: "#fdf6e6", glasses: true, acc: ["scarf"], scarf: "#d99b2b" }, 'data-mood="happy"')),
+  w: G("translate(332 116) scale(.45)", person({ skin: "#f2c9a5", hair: "bob", hairC: "#2a1d1a", top: "#dfe9f2", trim: "#fff", out: "shirt", acc: ["lanyard"], lash: 1 }, 'data-mood="happy"')),
 };
 const CAMPUS = {
   // 초등: 단층 교실 + 종탑 + 미끄럼틀
@@ -467,6 +468,12 @@ const CAMPUS = {
     + [82, 104, 126, 198, 220, 242].map((x) => P(`M${x - 2} 100 V80 a10 10 0 0 1 20 0 V100 Z`, "#fbf5e8") + P(`M${x} 100 V80 a8 8 0 0 1 16 0 V100 Z`, w)).join("") + R(74, 102, 74, 10, "#cfc3aa") + R(190, 102, 86, 10, "#cfc3aa")
     + R(148, 22, 42, 90, "#f1e8d5") + R(182, 22, 8, 90, "#000", 0, 'opacity=".09"') + R(144, 52, 50, 4, "#cfc3aa") + R(144, 20, 50, 5, "#cfc3aa") + P("M148 20 L169 -14 L190 20 Z", "#6b7c8a") + P("M169 -14 L190 20 H178 Z", "#000", 'opacity=".14"') + clock(169, 38, 9, "#8a7a5c") + P("M160 78 V68 a9 9 0 0 1 18 0 V78 Z", w) + P("M156 112 V96 a13 13 0 0 1 26 0 V112 Z", "#5b3a2c") + R(150, 109, 38, 4, "#fbf5e8")
     + [[74, 0], [82, 5], [270, 2], [263, 6]].map(([x, d]) => L(`M${x} 111 q4 -14 -1 -${26 - d}`, "#5a9a62", 5, 'opacity=".8"')).join("")) + R(96, 120, 34, 4, "#8a5a3c", 1.5) + L("M100 124 V131 M126 124 V131", "#5b3a2c", 2.5),
+  // 회사: 유리 건물 + 낮은 옆 동 + 커피 파라솔
+  w: (w) => tree(296, 114, .62, "#4f8f5b") + R(0, 111, 390, 40, "#a9bfae") + P("M112 150 L148 111 H192 L236 150 Z", "#dfe3e2") + E(170, 113, 124, 5, "#000", 'opacity=".10"')
+    + R(62, 66, 66, 46, "#e6ddcd") + R(58, 61, 74, 6, "#34586b", 1.5) + [70, 90, 110].map((x) => pane(x, 74, 13, 13, w, "#34586b") + pane(x, 94, 13, 12, w, "#34586b")).join("") + R(212, 52, 62, 60, "#c96a4b") + R(208, 47, 70, 6, "#8f4430", 1.5) + times(4, (i) => R(212, 62 + i * 13, 62, 1, "#fff", 0, 'opacity=".18"')) + [219, 237, 255].map((x) => pane(x, 59, 12, 14, w, "#f7e9d2") + pane(x, 83, 12, 14, w, "#f7e9d2")).join("")
+    + R(124, 14, 92, 98, "#34586b") + R(196, 14, 20, 98, "#000", 0, 'opacity=".12"') + times(6, (r) => times(5, (i) => R(129 + i * 17, 20 + r * 12.6, 14, 9.4, w, 1, `opacity="${(i * 3 + r * 2) % 7 === 0 ? .55 : .95}"`))) + R(120, 9, 100, 6, "#26424f", 1.5) + R(150, 1, 40, 9, "#26424f", 1.5) + L("M200 9 V-4", "#8b98a1", 2.4)
+    + R(130, 96, 80, 16, "#26424f") + R(146, 92, 48, 20, w, 1) + L("M170 92 V112 M158 92 V112 M182 92 V112", "#26424f", 1.8) + R(138, 86, 64, 6, "#e0863c", 2) + R(138, 91, 64, 2.4, "#000", 0, 'opacity=".15"')
+    + L("M36 128 V88", "#8b98a1", 2.6) + P("M10 92 Q36 66 62 92 Z", "#e0863c") + P("M27 92 Q36 66 45 92 Z", "#fff") + R(22, 112, 28, 3.4, "#8a5a34", 1.5) + L("M27 115 V128 M45 115 V128", "#8a5a34", 2.4) + R(30, 106, 6, 6, "#fff", 1.5) + R(40, 106, 6, 6, "#e2574c", 1.5),
 };
 function campus(kind = "e", time = "day", o = {}) {
   const n = time === "night" || time === "evening", k = time === "night" ? .5 : time === "evening" ? .3 : 0, tint = (x) => (k ? dusk(x, k) : x);

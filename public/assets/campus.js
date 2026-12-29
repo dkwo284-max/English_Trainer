@@ -1,7 +1,7 @@
 /* 원어민 학교 그림 — 학교 안 장소·학년 친구·지도(직접 그린 SVG, 외부 이미지 없음)
  *  장소는 scene.js 의 PLACES 와 같은 규격(780×600)이라 ETScene.stage("playground", { npc: "mia" }) 처럼 부른다
- *  ETCampus.road(시간)     : #school 의 '학교 가는 길'(학교 4곳). 학년 자리는 ETCampus.gradeAt
- *  ETCampus.grounds(e|m|h|c, 시간) : #school/e1 의 '교내' 배경. 방 자리는 ETCampus.roomAt
+ *  ETCampus.road(시간)     : #school 의 '학교 가는 길'(학교 4곳과 회사). 학년 자리는 ETCampus.gradeAt
+ *  ETCampus.grounds(e|m|h|c|w, 시간) : #school/e1 의 '교내' 배경. 방 자리는 ETCampus.roomAt
  *  이 파일이 없으면 school.js 는 예전처럼 글자 화면으로 보여 준다 */
 window.ETCampus = (() => {
 "use strict";
@@ -81,6 +81,22 @@ Object.assign(PLACES, {
     front: () => R(0, 560, 780, 46, "#4b8a53") + times(20, (i) => C(16 + i * 40, 560 + (i % 2) * 8, 17, ["#5a9a62", "#4b8a53"][i % 2])) + times(20, (i) => C(16 + i * 40, 554 + (i % 3) * 8, 7, ["#fff", "#f7b9c6", "#ffd84a"][i % 3])) },
   examroom: { npc: "teacher", back: () => room("#f1ecdf", "#c9a06c", 330) + R(0, 60, 780, 14, "#4f8f7a") + G("translate(150 150) scale(1.05)", PROPS.clock[1]("9:00")) + R(262, 104, 156, 84, "#c0392b", 6) + T(340, 138, "EXAM", 26, "#fff") + T(340, 168, "QUIET PLEASE", 16, "#fff") + times(3, (r) => times(4, (i) => { const s = .62 + r * .24, x = 60 + i * (118 + r * 22) - r * 26, y = 352 + r * 62; return x > 440 ? "" : G(`translate(${x} ${y}) scale(${s})`, L("M-34 0 V54 M34 0 V54", "#5b6670", 6) + R(-44, -8, 88, 14, "#e0b47c", 3) + R(-18, -16, 36, 9, "#fff", 1) + C(0, -40, 17, ["#2c1b12", "#c98a3a", "#6b3f22", "#1f1512"][(i + r) % 4]) + R(-24, -26, 48, 20, bagc[(i * 3 + r) % 7], 9)); })) + R(640, 80, 140, 250, "#6b4a3a", 4) + R(662, 104, 60, 80, "#cfe6f2", 3),
     front: () => counter("#e0b47c", "#a9713f") + G("translate(688 446) rotate(-4)", R(-50, -8, 100, 12, "#fff", 2)) + G("translate(690 430) rotate(16)", R(-40, -4, 72, 8, "#f2b33d", 2) + P("M32 -4 L46 0 L32 4 Z", "#f0d9b8")) },
+  // ── 직장(직장 과정) ──
+  reception: { npc: "tama", back: (t) => room("#e9eef0", "#cdd5d8", 420) + win(24, 50, 214, 300, t, "city", "#fff") + L("M131 50 V350", "#fff", 8) + R(262, 60, 176, 112, "#1f4e5f", 8) + T(350, 104, "KIA ORA", 27, "#fff") + T(350, 138, "WELCOME", 19, "#8fd3c4") + R(640, 70, 140, 250, "#8b98a1", 4) + R(652, 86, 58, 234, "#b9c4cb", 2) + R(714, 86, 58, 234, "#c9d2d7", 2) + R(686, 38, 50, 24, "#22313a", 5) + T(711, 56, "▲ 3", 15, "#ffcf5a") + R(626, 176, 9, 26, "#48525b", 3) + C(630, 184, 2.6, "#ffcf5a")
+      + R(40, 352, 250, 62, "#e0863c", 16) + R(26, 330, 38, 92, "#c96f2c", 12) + R(268, 330, 38, 92, "#c96f2c", 12) + R(64, 366, 98, 34, "#f09c55", 8) + R(168, 366, 98, 34, "#f09c55", 8) + plant(382, 440, 1.05),
+    front: () => counter("#ffffff", "#34586b") + pr("deskbell", 628, 430, .44) + pr("lanyard", 712, 408, .64) },
+  openoffice: { npc: "priya", back: (t) => room("#f2f4f2", "#c4ccc9", 410) + win(24, 46, 410, 190, t, "city", "#fff") + L("M160 46 V236 M298 46 V236", "#fff", 8) + win(640, 46, 150, 190, t, "city", "#fff") + lamp(120, 30, "#34586b") + lamp(340, 30, "#34586b") + R(0, 330, 450, 16, "#e0b47c", 4) + L("M20 346 V430 M430 346 V430 M226 346 V430", "#8b98a1", 8) + monitor(96, 330, .78, "#bfe0ea") + monitor(248, 330, .78, "#d7efc8") + monitor(394, 330, .62, "#ffe9b0") + R(46, 384, 82, 60, "#34586b", 14) + R(202, 384, 82, 60, "#c96a4b", 14) + pr("mug", 172, 314, .32) + R(640, 300, 140, 120, "#d9dfe1", 5) + L("M640 340 H780 M640 380 H780", "#b9c4cb", 4) + plant(700, 300, .7),
+    front: () => counter("#e8c79a", "#8b6a45") + pr("laptop", 694, 408, .78) + pr("mug", 606, 428, .4) },
+  breakroom: { npc: "daniel", back: (t) => room("#eef3ee", "#d9b98e", 420) + times(4, (r) => times(10, (i) => R(i * 46 + 2, 172 + r * 30, 42, 26, (i + r) % 3 ? "#cfe3dc" : "#b8d6cc", 2))) + R(0, 40, 206, 96, "#2f7f86", 5) + L("M102 40 V136", "#256a70", 4) + win(236, 40, 200, 122, t, "city", "#fff") + R(0, 292, 456, 18, "#e0b47c", 3) + R(0, 310, 456, 120, "#2f7f86") + L("M114 310 V430 M228 310 V430 M342 310 V430", "#256a70", 4) + G("translate(84 292)", R(-44, -86, 88, 86, "#36454f", 8) + R(-34, -76, 68, 20, "#5b6670", 4) + C(-22, -66, 5, "#e2574c") + C(-6, -66, 5, "#57a56c") + R(-14, -52, 28, 14, "#8b98a1", 2) + pr("cup", 0, -16, .28)) + pr("jar", 190, 262, .54) + pr("flower", 290, 262, .54) + times(4, (i) => R(352 + i * 24, 268, 18, 24, bagc[i], 4)) + R(650, 66, 130, 370, "#dfe6ea", 10, 'stroke="#b9c4cb" stroke-width="3"') + L("M650 206 H780", "#b9c4cb", 4) + R(664, 118, 8, 62, "#8b98a1", 4) + R(664, 226, 8, 80, "#8b98a1", 4) + note(690, 236, 44, 48, "#ffe68a", -4) + note(736, 110, 38, 42, "#f7c9d3", 5),
+    front: () => counter("#f7f1e6", "#c98d56") + pr("biscuit", 632, 428, .5) + pr("cup", 712, 408, .58) },
+  oneonone: { npc: "minjilead", back: (t) => room("#e7edeb", "#b9a88c", 420) + win(30, 52, 180, 224, t, "garden", "#fff") + R(236, 58, 196, 134, "#fff", 6, 'stroke="#b9c4cb" stroke-width="6"') + T(334, 92, "THIS MONTH", 19, "#2456a6") + times(3, (i) => R(256, 108 + i * 24, 14, 14, i < 2 ? "#57a56c" : "#fff", 3, 'stroke="#8b98a1" stroke-width="2.5"') + R(280, 112 + i * 24, [122, 96, 110][i], 7, "#b9c4cb", 3)) + R(636, 40, 144, 380, "#cfe2e8", 4, 'opacity=".7"') + L("M636 40 V420 M708 40 V420", "#8b98a1", 6) + R(690, 214, 8, 54, "#48525b", 4) + G("translate(118 424)", R(-84, -118, 168, 90, "#3f8a7b", 24) + R(-98, -66, 34, 74, "#2f6f63", 14) + R(64, -66, 34, 74, "#2f6f63", 14) + R(-66, -50, 132, 40, "#54a794", 12)) + plant(300, 446, 1.1) + L("M410 440 V190", "#8a7358", 6) + P("M376 196 L390 146 H430 L444 196 Z", "#ffe9b0"),
+    front: () => counter("#e0b47c", "#8a6a46") + pr("bookdown", 704, 416, .6) + pr("mug", 618, 426, .44) },
+  boardroom: { npc: "aroha", back: (t) => room("#e3e8ec", "#8c9aa3", 420) + win(0, 30, 150, 330, t, "city", "#48525b") + R(178, 54, 262, 168, "#22313a", 9) + R(188, 64, 242, 148, "#f4f8f9", 4) + T(258, 92, "RESULTS", 19, "#2456a6") + [44, 62, 54, 86, 104].map((h, i) => R(208 + i * 36, 202 - h * .92, 24, h * .92, ["#a8cfe8", "#7ab4e0", "#7ab4e0", "#4d9de0", "#2f7fc4"][i], 2)).join("") + L("M212 150 L250 128 L288 138 L322 106 L362 84", "#e8732c", 5) + C(362, 84, 6, "#e8732c") + R(636, 60, 144, 330, "#6b4a3a", 4) + [676, 716, 752].map((x) => R(x, 60, 4, 330, "#5b3a2c")).join("") + R(650, 176, 100, 8, "#c98d56", 2) + pr("trophy", 700, 136, .62) + [52, 158, 264, 370].map((x) => R(x - 40, 322, 80, 96, "#34434d", 16) + R(x - 32, 330, 64, 58, "#48606d", 12)).join("") + R(0, 404, 456, 20, "#a56f43", 5) + R(0, 422, 456, 16, "#7d5238") + times(4, (i) => R(34 + i * 106, 396, 34, 8, "#fff", 1)),
+    front: () => counter("#a56f43", "#6b4430") + pr("laptop", 696, 408, .74) + pr("bottle", 612, 416, .44, " ") },
+  terrace: { npc: "minjilead", back: (t) => { const n = dusky(t), b = n ? ["#33405f", "#2b3652", "#3c4a6b"] : ["#8aa0b5", "#9fb3c6", "#7b91a8"]; return sky(780, 600, t, { sunX: .84, moonX: .84 }) + island(780, 330, n ? "#4a5580" : "#7f9db0", .5, .9) + R(0, 326, 780, 80, n ? "#2f4a78" : "#6aa6c4")
+      + [[10, 150, 62], [84, 206, 54], [150, 116, 66], [232, 190, 58], [380, 160, 62], [452, 224, 50], [636, 140, 64], [712, 196, 68]].map(([x, y, w], i) => R(x, y, w, 420 - y, b[i % 3], 3) + times(Math.floor((390 - y) / 24), (r) => times(3, (c) => R(x + 8 + c * (w - 20) / 2.6, y + 12 + r * 24, 9, 11, n ? "#ffe08a" : "#e6eff5", 1, `opacity="${(i + r + c) % 3 ? .85 : .35}"`)))).join("")
+      + G("translate(330 0)", R(-6, 96, 12, 324, b[1]) + P("M-24 118 L-14 96 H14 L24 118 L14 136 H-14 Z", b[2]) + L("M0 96 V34", b[2], 5)) + R(0, 414, 780, 190, "#c9a57a") + times(9, (i) => R(0, 432 + i * 20, 780, 2, "#000", 0, 'opacity=".10"')) + R(0, 344, 780, 9, "#48525b") + times(14, (i) => R(16 + i * 58, 350, 5, 68, "#48525b")) + L("M0 40 Q190 118 400 42 T780 52", "#36454f", 3) + times(15, (i) => C(18 + i * 53, 58 + Math.sin(i * .78 + .4) * 22, 7, n ? "#ffe08a" : ["#ffd84a", "#fff", "#e86a8a"][i % 3])) + R(20, 440, 120, 46, "#8a5a34", 5) + times(6, (i) => E(34 + i * 19, 436, 16, 16, i % 2 ? "#57a56c" : "#4b8a53")) + C(52, 430, 5, "#ffd84a") + C(92, 432, 5, "#fff"); },
+    front: () => counter("#a9713f", "#8a5a34") + pr("cake", 700, 408, .72) + pr("drink", 616, 420, .46) },
 });
 function hrtS(x, y) { return G(`translate(${x} ${y}) scale(.5)`, P("M0 36 C-52 0 -38 -38 -14 -34 C-5 -33 0 -25 0 -20 C0 -25 5 -33 14 -34 C38 -38 52 0 0 36 Z", "#ffd0dc")); }
 function star(x, y, r, f = "#f2b33d") { let d = ""; for (let i = 0; i < 10; i++) { const a = ((-90 + i * 36) * Math.PI) / 180, q = i % 2 ? r * .46 : r; d += `${i ? "L" : "M"}${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)} `; } return P(d + "Z", f); }
@@ -122,20 +138,30 @@ Object.assign(PEOPLE, {
   yuna2: { n: "유나", slim: 1, skin: "#f2c9a5", hair: "long", hairC: "#2a1d1a", top: "#4d9de0", inner: "#fff", out: "cardigan", lash: 1 },
   yunagrad: { n: "졸업생 유나", slim: 1, skin: "#f2c9a5", hair: "grad", hairC: "#2a1d1a", top: "#2b333f", inner: "#fff", out: "blazer", acc: ["scarf"], scarf: "#c0392b", lash: 1 },
   advisor: { n: "지도 교수", skin: "#e8b98f", hair: "bob", hairC: "#cfcac3", browC: "#8b857e", glasses: "#7a4b8a", top: "#34435a", inner: "#f7e9d2", out: "blazer" },
+  // 직장: 신입 민지가 네 단계를 지나 팀장이 됨
+  minji: { n: "신입 민지", slim: 1, skin: "#f2c9a5", hair: "bob", hairC: "#2a1d1a", top: "#dfe9f2", trim: "#fff", out: "shirt", acc: ["lanyard"], lash: 1 },
+  tama: { n: "선배 타마", skin: "#a9714b", hair: "short", hairC: "#17100e", beard: 1, top: "#2f7f86", trim: "#fff", out: "polo", acc: ["lanyard"] },
+  priya: { n: "프리야", skin: "#a86f49", hair: "long", hairC: "#1f1512", top: "#a83f58", inner: "#fff", out: "blazer", lash: 1 },
+  daniel: { n: "다니엘", skin: "#f4d0b4", hair: "short", hairC: "#a8622c", glasses: 1, top: "#bcd3e6", trim: "#fff", out: "shirt" },
+  aroha: { n: "선임 아로하", skin: "#b27850", hair: "curly", hairC: "#2a1a14", top: "#2456a6", inner: "#fff", out: "blazer", lash: 1 },
+  helen: { n: "고객 헬렌", skin: "#f3cfb3", hair: "bob", hairC: "#c9c3bb", browC: "#8b857e", glasses: "#7a4b8a", top: "#6f4a86", inner: "#f7e9d2", out: "cardigan", lash: 1 },
+  simon: { n: "본부장 사이먼", skin: "#f0c4a0", hair: "short", hairC: "#9a9188", browC: "#7d746b", top: "#34435a", tie: "#c0392b", out: "suit" },
+  minjilead: { n: "팀장 민지", skin: "#f2c9a5", hair: "long", hairC: "#2a1d1a", top: "#1f6f78", inner: "#fff", out: "blazer", lash: 1 },
+  lucas: { n: "신입 루카스", slim: 1, skin: "#8d5c3d", hair: "crop", hairC: "#1d1411", top: "#e9d9b8", trim: "#fff", out: "shirt", acc: ["lanyard"] },
 });
 /** 학년마다 [수업 짝 둘, 또래 대화의 A·B] */
-const FR = { e1: "mia leo", e2: "ella max", e3: "noah ruby", e4: "sophie jake", e5: "olivia ben", e6: "kai olivia kai dad", m1: "jess tom", m2: "miah harry", m3: "leah oscar", h1: "ava finn", h2: "lily finn lily emmasis", h3: "sami ava sami counsellor", c1: "arjun hazel", c2: "nora arjun professor nora", c3: "isun hazel grace isun", c4: "yuna2 isun yunagrad advisor" };
+const FR = { e1: "mia leo", e2: "ella max", e3: "noah ruby", e4: "sophie jake", e5: "olivia ben", e6: "kai olivia kai dad", m1: "jess tom", m2: "miah harry", m3: "leah oscar", h1: "ava finn", h2: "lily finn lily emmasis", h3: "sami ava sami counsellor", c1: "arjun hazel", c2: "nora arjun professor nora", c3: "isun hazel grace isun", c4: "yuna2 isun yunagrad advisor", w1: "minji tama tama minji", w2: "priya daniel", w3: "aroha daniel aroha helen", w4: "minjilead priya minjilead lucas" };
 const pair = (g) => FR[g].split(" ").slice(0, 2), talkers = (g) => { const f = FR[g].split(" "); return f.length > 2 ? f.slice(2) : f; };
 
 // ── 나: 학교마다 옷이 바뀜 ───────────────────────────────
-const ME = { e: { top: "#0f766e", hair: "sunhat", hat: "#f2b33d" }, m: { top: "#2f6f7a", trim: "#ffe08a" }, h: { top: "#27476b", trim: "#fff", leg: "#48525b", shoe: "#22292e" }, c: { top: "#c98f2e", trim: "#f7e9d2", leg: "#36454f", shoe: "#fff" } };
+const ME = { e: { top: "#0f766e", hair: "sunhat", hat: "#f2b33d" }, m: { top: "#2f6f7a", trim: "#ffe08a" }, h: { top: "#27476b", trim: "#fff", leg: "#48525b", shoe: "#22292e" }, c: { top: "#c98f2e", trim: "#f7e9d2", leg: "#36454f", shoe: "#fff" }, w: { top: "#34586b", trim: "#fff", leg: "#2c343a", shoe: "#22292e" } };
 const mine = (s) => ({ skin: "#f2c9a5", hairC: "#2a1d1a", hair: "short", leg: "#3d5a80", shoe: "#f4f6f5", ...ME[s] });
 const avatar = (s) => `<svg class="ava" viewBox="-70 -230 140 234" aria-hidden="true">${E(0, 0, 36, 6, "#000", 'opacity=".2"')}${kid(mine(s), 'data-mood="happy"')}${["m", "h", "c"].includes(s) ? "" : ""}</svg>`;
 const head = (s, mood = "n") => `<svg class="mehead" viewBox="-70 -230 140 134" aria-hidden="true">${kid(mine(s), `data-role="me" data-mood="${mood}"`)}</svg>`;
 
-// ── 지도 ① 학교 가는 길: 학교 네 곳과 학년 16개 + 졸업 시험 4개 ─────────
-const RW = 2160, RH = 420, SX = { e: 320, m: 892, h: 1328, c: 1810 }, KS = 1.34;
-const gradeAt = {}; [["e", 90, 6], ["m", 800, 3], ["h", 1236, 3], ["c", 1672, 4]].forEach(([s, x0, n]) => { for (let i = 0; i < n; i++) gradeAt[s + (i + 1)] = { x: x0 + i * 92, y: 318 }; gradeAt["g" + s] = { x: x0 + n * 92 + 26, y: 330 }; });
+// ── 지도 ① 학교 가는 길: 학교 네 곳과 회사, 20단계 + 졸업·수료 시험 5개 ─────────
+const RW = 2690, RH = 420, SX = { e: 320, m: 892, h: 1328, c: 1810, w: 2338 }, KS = 1.34;
+const gradeAt = {}; [["e", 90, 6], ["m", 800, 3], ["h", 1236, 3], ["c", 1672, 4], ["w", 2200, 4]].forEach(([s, x0, n]) => { for (let i = 0; i < n; i++) gradeAt[s + (i + 1)] = { x: x0 + i * 92, y: 318 }; gradeAt["g" + s] = { x: x0 + n * 92 + 26, y: 330 }; });
 const noLawn = (svg) => svg.replace(/<rect x="0" y="111" width="390" height="40"[^>]*>/, "").replace(/<path d="M1\d\d 150 L1\d\d 111[^>]*>/, "");   // 카드용 잔디와 길은 빼고 건물만
 const flowers = (x0, x1, y, k = 22) => times(Math.floor((x1 - x0) / k), (i) => C(x0 + i * k + ((i * 7) % 11), y + ((i * 13) % 15), 3.4, ["#fff", "#f7b9c6", "#ffd84a", "#ee5a4f"][i % 4]));
 const lampPost = (x, y, n, h = 40) => G(`translate(${x} ${y})`, L(`M0 0 V${-h}`, "#8b98a1", 4) + C(0, -h - 6, 7.5, n ? "#ffe08a" : "#fff6d0") + (n ? C(0, -h - 6, 22, "#ffe08a", 'opacity=".25"') : ""));
@@ -149,27 +175,28 @@ function skyline(W, time, o = {}) {
 const walk = (W, y, h, t) => P(`M0 ${y} C${W * .16} ${y - 8} ${W * .32} ${y + 6} ${W * .5} ${y - 2} S${W * .82} ${y - 5} ${W} ${y} V${y + h} C${W * .82} ${y + h - 5} ${W * .66} ${y + h + 4} ${W * .5} ${y + h - 2} S${W * .16} ${y + h - 6} 0 ${y + h} Z`, t.pv)
   + L(`M0 ${y + 5} C${W * .16} ${y - 3} ${W * .32} ${y + 11} ${W * .5} ${y + 3} S${W * .82} ${y} ${W} ${y + 5}`, t.pl, 3, 'stroke-dasharray="26 18"') + L(`M0 ${y + h - 6} C${W * .16} ${y + h - 12} ${W * .32} ${y + h} ${W * .5} ${y + h - 8} S${W * .82} ${y + h - 11} ${W} ${y + h - 6}`, t.pl, 3, 'stroke-dasharray="26 18"');
 function road(time = "day") {
-  const t = dayTone(time), { n, tint } = t, W = RW, S4 = ["e", "m", "h", "c"];
+  const t = dayTone(time), { n, tint } = t, W = RW, S5 = ["e", "m", "h", "c", "w"];
   return `<svg class="town-svg" style="--tw:${W + 100}px" viewBox="0 0 ${W} ${RH}" preserveAspectRatio="none" aria-hidden="true">${skyline(W, time)}`
     + P(`M0 214 C220 188 420 206 660 200 S1080 176 1330 198 S1840 180 ${W} 202 V${RH} H0 Z`, t.g1)
-    + tint([18, 560, 640, 1090, 1548, 2074, 2140].map((x, i) => (i % 3 === 2 ? cabbage(x, 240, .74) : tree(x, 242, .7 + (i % 2) * .12, "#4f8f5b", { bloom: i % 2 }))).join(""))
-    + tint(S4.map((s) => G(`translate(${SX[s] - 170 * KS} ${238 - 111 * KS}) scale(${KS})`, noLawn(CAMPUS[s](lit(time))))).join(""))
+    + tint([18, 560, 640, 1090, 1548, 2074, 2140, 2540, 2650].map((x, i) => (i % 3 === 2 ? cabbage(x, 240, .74) : tree(x, 242, .7 + (i % 2) * .12, "#4f8f5b", { bloom: i % 2 }))).join(""))
+    + tint(S5.map((s) => G(`translate(${SX[s] - 170 * KS} ${238 - 111 * KS}) scale(${KS})`, noLawn(CAMPUS[s](lit(time))))).join(""))
     + P(`M0 266 C300 250 640 272 980 260 S1580 254 ${W} 262 V${RH} H0 Z`, t.g2)
-    + S4.map((s) => P(`M${SX[s] - 15} 238 H${SX[s] + 21} C${SX[s] + 26} 280 ${SX[s] + 34} 312 ${SX[s] + 66} 342 H${SX[s] - 60} C${SX[s] - 28} 312 ${SX[s] - 20} 280 ${SX[s] - 15} 238 Z`, t.pv)).join("")
+    + S5.map((s) => P(`M${SX[s] - 15} 238 H${SX[s] + 21} C${SX[s] + 26} 280 ${SX[s] + 34} 312 ${SX[s] + 66} 342 H${SX[s] - 60} C${SX[s] - 28} 312 ${SX[s] - 20} 280 ${SX[s] - 15} 238 Z`, t.pv)).join("")
     + walk(W, 334, 68, t)
-    + tint([34, 606, 736, 1036, 1172, 1472, 1608, 1998, 2136].map((x) => lampPost(x, 337, n)).join(""))
-    + tint(S4.map((s) => { const p = gradeAt["g" + s]; return G(`translate(${p.x} 340)`, L("M-42 0 V-88 M42 0 V-88", "#8a5a34", 9) + P("M-58 -86 Q0 -134 58 -86 V-62 Q0 -104 -58 -62 Z", "#c0392b") + P("M-58 -86 Q0 -134 58 -86 V-80 Q0 -128 -58 -80 Z", "#fff", 'opacity=".22"') + times(5, (i) => P(`M${-46 + i * 21} ${-68 - Math.sin(((i + .5) / 5) * Math.PI) * 17} h14 l-7 13 Z`, ["#ffd84a", "#fff", "#4d9de0"][i % 3]))); }).join(""))
-    + tint(flowers(10, W, 402, 30) + [184, 470, 846, 1128, 1420, 1700, 1960].map((x) => G(`translate(${x} 416) scale(.72)`, R(-34, -30, 68, 7, "#a56f43", 2) + R(-34, -18, 68, 7, "#8a5a34", 2) + L("M-26 -12 V2 M26 -12 V2", "#5b3a2c", 5))).join("")) + "</svg>";
+    + tint([34, 606, 736, 1036, 1172, 1472, 1608, 1998, 2136, 2526, 2666].map((x) => lampPost(x, 337, n)).join(""))
+    + tint(S5.map((s) => { const p = gradeAt["g" + s]; return G(`translate(${p.x} 340)`, L("M-42 0 V-88 M42 0 V-88", "#8a5a34", 9) + P("M-58 -86 Q0 -134 58 -86 V-62 Q0 -104 -58 -62 Z", "#c0392b") + P("M-58 -86 Q0 -134 58 -86 V-80 Q0 -128 -58 -80 Z", "#fff", 'opacity=".22"') + times(5, (i) => P(`M${-46 + i * 21} ${-68 - Math.sin(((i + .5) / 5) * Math.PI) * 17} h14 l-7 13 Z`, ["#ffd84a", "#fff", "#4d9de0"][i % 3]))); }).join(""))
+    + tint(flowers(10, W, 402, 30) + [184, 470, 846, 1128, 1420, 1700, 1960, 2240, 2440].map((x) => G(`translate(${x} 416) scale(.72)`, R(-34, -30, 68, 7, "#a56f43", 2) + R(-34, -18, 68, 7, "#8a5a34", 2) + L("M-26 -12 V2 M26 -12 V2", "#5b3a2c", 5))).join("")) + "</svg>";
 }
 
 // ── 지도 ② 교내: 교실 여섯 채(단원 4 + 또래 대화 + 학년말 시험)를 길로 이음. 창문 자리(184×146)에 장면 그림이 들어감 ────
-const GW = 1760, roomAt = list(6, (i) => ({ x: 392 + i * 244, y: i % 2 ? 66 : 54 })), WALL = { e: ["#fbf0d8", "#d0593f", "#a9412b"], m: ["#eef3f1", "#2f6f7a", "#215660"], h: ["#f1e6d6", "#a5532f", "#7f3c20"], c: ["#ebe0cb", "#5f7183", "#46566a"] };
+const GW = 1760, roomAt = list(6, (i) => ({ x: 392 + i * 244, y: i % 2 ? 66 : 54 })), WALL = { e: ["#fbf0d8", "#d0593f", "#a9412b"], m: ["#eef3f1", "#2f6f7a", "#215660"], h: ["#f1e6d6", "#a5532f", "#7f3c20"], c: ["#ebe0cb", "#5f7183", "#46566a"], w: ["#e6edf0", "#34586b", "#26424f"] };
 function list(k, f) { return Array.from({ length: k }, (_, i) => f(i)); }
 const EXTRA = {   // 학교마다 마당에 있는 것
   e: () => G("translate(206 384)", times(4, (i) => R(i * 24, -12 - (i % 2) * 12, 22, 22, "#fff", 2, 'opacity=".6"') + T(11 + i * 24, 5 - (i % 2) * 12, i + 1, 14, "#c0392b"))) + G(`translate(${GW - 40} 392)`, pr("ball", 0, 0, .4)),
   m: () => E(262, 372, 56, 12, "none", 'stroke="#fff" stroke-width="4" opacity=".7"') + pr("ball", GW - 44, 390, .4) + pr("scooter", 60, 376, .6),
   h: () => L("M206 384 H318", "#fff", 4, 'opacity=".7"') + G(`translate(${GW - 44} 386) rotate(-20)`, E(0, 0, 20, 12, "#a5532f") + L("M-9 0 H9", "#fff", 3)),
   c: () => pr("bike", 66, 376, .62) + pr("bookstack", GW - 46, 388, .4),
+  w: () => G("translate(58 344)", L("M0 40 V-26", "#8b98a1", 4) + P("M-40 -22 Q0 -62 40 -22 Z", "#e0863c") + P("M-14 -22 Q0 -62 14 -22 Z", "#fff") + R(-24, 12, 48, 5, "#8a5a34", 2) + L("M-16 16 V38 M16 16 V38", "#8a5a34", 4)) + pr("cup", 62, 344, .2) + pr("scooter", GW - 46, 376, .56),
 };
 /** 교실 한 채: 지붕·벽·창틀·이름판 자리·계단 */
 function hut(r, kind, i) {

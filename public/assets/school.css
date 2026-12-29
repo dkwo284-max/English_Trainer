@@ -108,7 +108,7 @@ button.sc-ban { cursor: pointer; }
 .sc-tq { margin-top: 16px; }
 .sc-info h3 { margin: 16px 0 4px; } .sc-info p { margin: 4px 0; font-size: 15px; } .sc-flist li { padding: 4px 0; font-size: 15px; }
 @media (max-width: 340px) { .sc-ring { width: 40px; height: 40px; } .sc-ring b { width: 30px; height: 30px; font-size: 15px; } .sc-g small { font-size: 11px; } }
-@media (min-width: 720px) { .sc-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; } .sc-four > .card { margin: 0; } }
+@media (min-width: 720px) { .sc-four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; } .sc-four > .card { margin: 0; } .sc-four > .card:last-child:nth-child(odd) { grid-column: 1 / -1; } .sc-four > .card:last-child:nth-child(odd) .sc-ban { max-height: 200px; } }
 @media (prefers-reduced-motion: reduce) { .sc-prog i, .sc-unit summary::after { transition: none; } }
 
 /* ── 그림 화면: 학교 가는 길·교내 지도(동네 지도의 .tg-* 를 같이 씀)·수업 장면 ───────────── */

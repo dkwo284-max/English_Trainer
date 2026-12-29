@@ -115,4 +115,32 @@ window.SCHOOLPICS = {
     d: ["quad", ["globe|happy", "footprints|n", "shrug|n", "sofa|puzzled", "road|happy", "book|happy", "heart|happy", "harbour|joy", "photo|n", "shell|happy"]],
     talk: "graduation",
   },
+  w1: {
+    a: ["reception", ["lanyard|happy", "briefcase|n", "signpost|n", "map|n", "familytree|n", "door|happy", "laptop|happy", "mountain|puzzled", "hands|joy", "friends|happy"]],
+    b: ["openoffice", ["timer|n", "tick|puzzled", "steps|n", "question|puzzled", "compass|puzzled", "handup|happy", "magnifier|n", "loop|puzzled", "speaker|puzzled", "clipboard|puzzled"]],
+    c: ["openoffice", ["muscle|happy", "rocket|happy", "gauge:40|n", "doc:DRAFT|n", "mail|happy", "snail|puzzled", "chart:up|happy", "doc:REPORT|n", "clock:5:00|n", "thumb:up|joy"]],
+    d: ["breakroom", ["cal:FRI|joy", "battery:8|sad", "storm|puzzled", "beach|joy", "plane|happy", "moon|sad", "train|n", "chat|puzzled", "scales|happy", "clock:6:00|happy"]],
+    talk: "reception",
+  },
+  w2: {
+    a: ["openoffice", ["mail|happy", "bell|happy", "phone:text|happy", "hourglass|puzzled", "swap|happy", "megaphone|n", "cal:FRI|n", "ghost|puzzled", "handshake|happy", "gauge:60|n"]],
+    b: ["teamroom", ["road|n", "flag|joy", "rocket|n", "signpost|n", "sofa|n", "clock:8:00|n", "freeslot|happy", "snail|sad", "timer|wow", "cal:3:00|happy"]],
+    c: ["meeting", ["handup|happy", "opener|happy", "timer|sad", "coins|puzzled", "clipboard|n", "loop|n", "scales|puzzled", "screenshare|n", "mute|wow", "todo|happy"]],
+    d: ["openoffice", ["crackedphone|puzzled", "laptop|puzzled", "doc:1 COPY|sad", "roots|puzzled", "flask|happy", "umbrella|n", "crack|sad", "fire|wow", "puzzle|happy", "redflag|n"]],
+    talk: "openoffice",
+  },
+  w3: {
+    a: ["meeting", ["placard|happy", "thumb:up + thumb:down|n", "footprints|n", "pointing|happy", "timer|n", "wallet|sad", "masks|happy", "fence|puzzled", "glasses|puzzled", "vote|happy"]],
+    b: ["oneonone", ["trophy|joy", "wrench|n", "magnifier|puzzled", "chart:up|happy", "climb|puzzled", "chat|happy", "comment|happy", "shield|n", "car|puzzled", "stars:4|joy"]],
+    c: ["boardroom", ["plaster|puzzled", "doc:PROPOSAL|happy", "puzzle|happy", "piechart|happy", "gear|happy", "scales|n", "price:$10K?|puzzled", "plug|sad", "blocks|happy", "handshake|joy"]],
+    d: ["boardroom", ["chart:up|happy", "road|happy", "cal:3 DAYS|n", "piechart|happy", "phone|wow", "cal:DEC|wow", "pointing|n", "globe|n", "ruler|n", "gauge:90|joy"]],
+    talk: "boardroom",
+  },
+  w4: {
+    a: ["oneonone", ["swap|happy", "key|happy", "puppet|n", "rocket|joy", "shield|happy", "handup|n", "lighthouse|happy", "battery:15|sad", "train|happy", "sprout|joy"]],
+    b: ["oneonone", ["storm|n", "brain|puzzled", "signpost|n", "wrench|n", "scales|n", "shield|puzzled", "palm|happy", "paperpile|sad", "movebox|sad", "calculator|sad"]],
+    c: ["boardroom", ["todo|n", "phone|n", "map|happy", "battery:20|sad", "tummy|puzzled", "bulb|joy", "swap|n", "coins|n", "juggle|sad", "plug|sad"]],
+    d: ["boardroom", ["mic|happy", "toolbox|happy", "chart:up|happy", "heart|joy", "road|puzzled", "promo|joy", "payslip|happy", "doc:OFFER|joy", "climb|happy", "burnbridge|sad"]],
+    talk: "oneonone",
+  },
 };

@@ -441,6 +441,7 @@ const PUPIL = {
   m: G("translate(330 119) scale(.45)", person({ skin: "#f3cfb3", hair: "pony", hairC: "#a4552c", top: "#e07f4a", out: "hoodie" }, 'data-mood="happy"')),
   h: G("translate(330 117) scale(.45)", person({ skin: "#c98f68", hair: "crop", hairC: "#1f1512", top: "#27476b", out: "suit", tie: "#c0392b" }, 'data-mood="happy"')),
   c: G("translate(330 116) scale(.45)", person({ skin: "#f2c9a5", hair: "long", hairC: "#2a1d1a", top: "#4f7d62", out: "cardigan", inner: "#fdf6e6", glasses: true, acc: ["scarf"], scarf: "#d99b2b" }, 'data-mood="happy"')),
+  p: G("translate(332 116) scale(.45)", person({ skin: "#f2c9a5", hair: "pony", hairC: "#241715", glasses: "#36454f", top: "#5d5490", inner: "#fff6e8", out: "cardigan", lash: 1 }, 'data-mood="happy"')),
   w: G("translate(332 116) scale(.45)", person({ skin: "#f2c9a5", hair: "bob", hairC: "#2a1d1a", top: "#dfe9f2", trim: "#fff", out: "shirt", acc: ["lanyard"], lash: 1 }, 'data-mood="happy"')),
 };
 const CAMPUS = {
@@ -468,6 +469,12 @@ const CAMPUS = {
     + [82, 104, 126, 198, 220, 242].map((x) => P(`M${x - 2} 100 V80 a10 10 0 0 1 20 0 V100 Z`, "#fbf5e8") + P(`M${x} 100 V80 a8 8 0 0 1 16 0 V100 Z`, w)).join("") + R(74, 102, 74, 10, "#cfc3aa") + R(190, 102, 86, 10, "#cfc3aa")
     + R(148, 22, 42, 90, "#f1e8d5") + R(182, 22, 8, 90, "#000", 0, 'opacity=".09"') + R(144, 52, 50, 4, "#cfc3aa") + R(144, 20, 50, 5, "#cfc3aa") + P("M148 20 L169 -14 L190 20 Z", "#6b7c8a") + P("M169 -14 L190 20 H178 Z", "#000", 'opacity=".14"') + clock(169, 38, 9, "#8a7a5c") + P("M160 78 V68 a9 9 0 0 1 18 0 V78 Z", w) + P("M156 112 V96 a13 13 0 0 1 26 0 V112 Z", "#5b3a2c") + R(150, 109, 38, 4, "#fbf5e8")
     + [[74, 0], [82, 5], [270, 2], [263, 6]].map(([x, d]) => L(`M${x} 111 q4 -14 -1 -${26 - d}`, "#5a9a62", 5, 'opacity=".8"')).join("")) + R(96, 120, 34, 4, "#8a5a3c", 1.5) + L("M100 124 V131 M126 124 V131", "#5b3a2c", 2.5),
+  // 대학원: 벽돌 옆 동(지붕에 AI LAB 간판) + 유리로 된 연구동
+  p: (w) => tree(36, 114, .74, "#3f7d4b") + tree(300, 114, .6, "#5a9a62") + buds(300, 114, .6) + R(0, 111, 390, 40, "#8dbb7c") + P("M120 150 L152 111 H188 L230 150 Z", "#e3dff0") + E(170, 113, 124, 5, "#000", 'opacity=".10"')
+    + R(64, 46, 82, 66, "#b7705a") + R(60, 40, 90, 7, "#efe6d6", 1.5) + times(5, (i) => R(64, 56 + i * 11, 82, 1, "#fff", 0, 'opacity=".16"')) + [72, 92, 112, 130].map((x) => pane(x, 54, 12, 18, w, "#efe6d6") + pane(x, 82, 12, 18, w, "#efe6d6")).join("")
+    + P("M140 112 V34 Q206 6 276 34 V112 Z", "#5d5490") + P("M254 26 L276 34 V112 H254 Z", "#000", 'opacity=".14"') + times(6, (i) => { const x = 147 + i * 20.6, y = [35, 30, 26.6, 26.2, 28.4, 33][i]; return R(x, y, 17, 78 - (y - 32) - 24, w, 1.5, 'opacity=".92"') + L(`M${x} 54 h17 M${x} 70 h17`, "#5d5490", 2.2); })
+    + R(140, 84, 136, 11, "#fff") + T(208, 92.6, "GRADUATE SCHOOL", 9, "#453d70") + R(186, 95, 44, 17, w, 1) + L("M208 95 V112 M197 95 V112 M219 95 V112", "#453d70", 1.8) + R(180, 109, 56, 3.6, "#efe6d6")
+    + L("M86 41 V34 M116 41 V34", "#453d70", 2.6) + R(79, 22, 44, 14, "#453d70", 2) + T(101, 32.2, "AI LAB", 9, "#fff"),
   // 회사: 유리 건물 + 낮은 옆 동 + 커피 파라솔
   w: (w) => tree(296, 114, .62, "#4f8f5b") + R(0, 111, 390, 40, "#a9bfae") + P("M112 150 L148 111 H192 L236 150 Z", "#dfe3e2") + E(170, 113, 124, 5, "#000", 'opacity=".10"')
     + R(62, 66, 66, 46, "#e6ddcd") + R(58, 61, 74, 6, "#34586b", 1.5) + [70, 90, 110].map((x) => pane(x, 74, 13, 13, w, "#34586b") + pane(x, 94, 13, 12, w, "#34586b")).join("") + R(212, 52, 62, 60, "#c96a4b") + R(208, 47, 70, 6, "#8f4430", 1.5) + times(4, (i) => R(212, 62 + i * 13, 62, 1, "#fff", 0, 'opacity=".18"')) + [219, 237, 255].map((x) => pane(x, 59, 12, 14, w, "#f7e9d2") + pane(x, 83, 12, 14, w, "#f7e9d2")).join("")

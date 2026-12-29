@@ -115,6 +115,34 @@ window.SCHOOLPICS = {
     d: ["quad", ["globe|happy", "footprints|n", "shrug|n", "sofa|puzzled", "road|happy", "book|happy", "heart|happy", "harbour|joy", "photo|n", "shell|happy"]],
     talk: "graduation",
   },
+  p1: {
+    a: ["profoffice", ["cal:MON|n|seoyeon", "megaphone|happy|seoyeon", "sprout|puzzled|seoyeon", "aibot|happy|seoyeon", "brain|joy|seoyeon", "think:AI|n|seoyeon", "ideaball|happy|seoyeon", "pickbrain|puzzled|seoyeon", "compass|happy|seoyeon", "clipboard|happy"]],
+    b: ["quad", ["question|n|advisor", "broad|puzzled|advisor", "scope|n|advisor", "glasses|happy|advisor", "target|n|advisor", "pot:TRUST|n", "signpost|puzzled", "gap|happy", "cal:1 YEAR|puzzled|advisor", "sprout|happy|advisor"]],
+    c: ["lecture", ["toolbox|n", "balloon|puzzled", "handshake + aibot|puzzled|seoyeon", "truck|n|seoyeon", "robotarm|happy|seoyeon", "table|n", "chart:up|puzzled", "scaleup|puzzled", "aijob|n|seoyeon", "scissors|happy|seoyeon"]],
+    d: ["library", ["article|happy", "bookstack|n", "book|n|advisor", "glasses|n|advisor", "quote|n|advisor", "magnifier|puzzled|advisor", "tick|puzzled|advisor", "clash|puzzled", "blocks|happy|advisor", "review|n|advisor"]],
+    talk: "profoffice",
+  },
+  p2: {
+    a: ["lab", ["hypo|happy|seoyeon", "book|puzzled", "ruler|n", "sliders|n", "effect|puzzled", "venn|n|seoyeon", "scatter|n", "dominoes|n", "scales|puzzled", "chart:up|happy|seoyeon"]],
+    b: ["oneonone", ["survey|happy", "crowd|n", "placard:JOIN US|happy", "sample|puzzled|advisor", "palm|sad", "anon|happy", "signform|happy", "comment|n|advisor", "chat|happy", "scale10|n"]],
+    c: ["explab", ["flask|happy", "twogroups|n|seoyeon", "ctrl|n|seoyeon", "doc:CASE|n|seoyeon", "algo|n|seoyeon", "aiadvice|puzzled", "override|n|seoyeon", "shrug|puzzled|seoyeon", "blackbox|puzzled", "sidebyside|n"]],
+    d: ["profoffice", ["hourglass|n|advisor", "thumb:down|puzzled|advisor", "bulb|joy|advisor", "question|puzzled|advisor", "fence|n|advisor", "holes|happy|advisor", "abc|n|advisor", "fleshout|n|advisor", "wrench|happy", "trafficlight|joy"]],
+    talk: "profoffice",
+  },
+  p3: {
+    a: ["lab", ["paperpile|happy|seoyeon", "dataset|n|seoyeon", "table|happy|seoyeon", "digits|n", "mess|sad|seoyeon", "missingcell|sad|seoyeon", "outlier|puzzled", "sieve|n|seoyeon", "piechart|puzzled", "magnifier|happy|seoyeon"]],
+    b: ["seminar", ["search|happy|advisor", "chart|happy", "bellcurve|n", "twice|wow", "dots|wow|advisor", "puzzle|happy|advisor", "swap|puzzled|advisor", "glasses|happy|advisor", "iceberg|puzzled|advisor", "dice|puzzled|advisor"]],
+    c: ["explab", ["aidizzy|wow", "aifake|puzzled", "bug|puzzled|seoyeon", "aischool|n", "blindfold|n", "shrug|puzzled", "brain|happy", "rail|n", "pointing|puzzled|seoyeon", "captain|n"]],
+    d: ["quad", ["brickwall|sad", "knot|sad", "chart|puzzled", "rabbithole|sad", "deadend|sad", "eyes|happy|advisor", "mountain|happy|advisor", "bed|happy|advisor", "train|happy|advisor", "breakwall|joy"]],
+    talk: "lab",
+  },
+  p4: {
+    a: ["lab", ["thesis|n|seoyeon", "clipboard|n", "draft|happy", "laptop|happy", "book|happy|seoyeon", "doc:ABSTRACT|n", "knot|puzzled", "scissors|n", "redpen|happy|seoyeon", "flag|n"]],
+    b: ["seminar", ["ripple|puzzled|advisor", "bulb|happy", "gear|puzzled|advisor", "key|puzzled|advisor", "globe|n", "gauge:70|puzzled|advisor", "silverbullet|n", "scales|n", "torch|happy", "road|happy"]],
+    c: ["defence", ["glasses|n|seoyeon", "shield|n", "mic|n|professor", "blocks|happy|seoyeon", "swap|puzzled|seoyeon", "question|wow|seoyeon", "scales|n|seoyeon", "handup|n|seoyeon", "comment|happy|seoyeon", "flag|happy|seoyeon"]],
+    d: ["confhall", ["paperplane|joy", "ticket|happy", "mic|happy", "article|joy|advisor", "journal|happy|advisor", "handshake|happy", "gradcap|joy|seoyeongrad", "flower|happy|seoyeongrad", "heart|joy|seoyeongrad", "briefcase|happy|seoyeongrad"]],
+    talk: "defence",
+  },
   w1: {
     a: ["reception", ["lanyard|happy", "briefcase|n", "signpost|n", "map|n", "familytree|n", "door|happy", "laptop|happy", "mountain|puzzled", "hands|joy", "friends|happy"]],
     b: ["openoffice", ["timer|n", "tick|puzzled", "steps|n", "question|puzzled", "compass|puzzled", "handup|happy", "magnifier|n", "loop|puzzled", "speaker|puzzled", "clipboard|puzzled"]],
@@ -130,7 +158,7 @@ window.SCHOOLPICS = {
     talk: "openoffice",
   },
   w3: {
-    a: ["meeting", ["placard|happy", "thumb:up + thumb:down|n", "footprints|n", "pointing|happy", "timer|n", "wallet|sad", "masks|happy", "fence|puzzled", "glasses|puzzled", "vote|happy"]],
+    a: ["meeting", ["placard:HIRE 2|happy", "thumb:up + thumb:down|n", "footprints|n", "pointing|happy", "timer|n", "wallet|sad", "masks|happy", "fence|puzzled", "glasses|puzzled", "vote|happy"]],
     b: ["oneonone", ["trophy|joy", "wrench|n", "magnifier|puzzled", "chart:up|happy", "climb|puzzled", "chat|happy", "comment|happy", "shield|n", "car|puzzled", "stars:4|joy"]],
     c: ["boardroom", ["plaster|puzzled", "doc:PROPOSAL|happy", "puzzle|happy", "piechart|happy", "gear|happy", "scales|n", "price:$10K?|puzzled", "plug|sad", "blocks|happy", "handshake|joy"]],
     d: ["boardroom", ["chart:up|happy", "road|happy", "cal:3 DAYS|n", "piechart|happy", "phone|wow", "cal:DEC|wow", "pointing|n", "globe|n", "ruler|n", "gauge:90|joy"]],

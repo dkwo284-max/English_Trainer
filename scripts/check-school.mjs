@@ -1,18 +1,19 @@
 /* 원어민 학교 데이터 점검: node scripts/check-school.mjs
- *  - 20단계(초등 6·중등 3·고등 3·대학 4·직장 4) × 4단원 × 10표현, 예문의 [ ] 1쌍, 표현 중복, 기존 생활 단원과 중복, 대화·문제 형식, 연결한 단원·장면·독백·문법 id 를 확인
+ *  - 24단계(초등 6·중등 3·고등 3·대학 4·대학원 4·직장 4) × 4단원 × 10표현, 예문의 [ ] 1쌍, 표현 중복, 기존 생활 단원과 중복, 대화·문제 형식, 연결한 단원·장면·독백·문법 id 를 확인
  *  - 그림(schoolpics.js): 단원마다 장소와 그림 10칸, 없는 소품·장소·표정·사람, 한 단원에서 같은 그림이 두 번 나오는지 */
 import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public"), ctx = vm.createContext({ console }); ctx.window = ctx;
 for (const f of ["data/school", "data/curriculum", "data/scenarios", "data/monologues", "data/drills", "data/tenses", "data/schoolpics", "assets/scene", "assets/campusprops", "assets/campus"]) vm.runInContext(fs.readFileSync(path.join(root, f + ".js"), "utf8"), ctx, { filename: f + ".js" });
 const { SCHOOL, CURRICULUM, SCENARIOS, MONOLOGUES, VERBS, FORMS, TENSES, SCHOOLPICS, ETScene, ETCampus } = ctx.window, bad = [], say = (m) => bad.push(m);
 const norm = (s) => s.toLowerCase().replace(/[^a-z' ]/g, "").replace(/\s+/g, " ").trim();
-const want = ["e1", "e2", "e3", "e4", "e5", "e6", "m1", "m2", "m3", "h1", "h2", "h3", "c1", "c2", "c3", "c4", "w1", "w2", "w3", "w4"];
+const want = ["e1", "e2", "e3", "e4", "e5", "e6", "m1", "m2", "m3", "h1", "h2", "h3", "c1", "c2", "c3", "c4", "p1", "p2", "p3", "p4", "w1", "w2", "w3", "w4"];
 if (SCHOOL.map((g) => g.id).join() !== want.join()) say("학년 순서가 다름");
 const seen = new Map(), old = new Map(CURRICULUM.flatMap((u) => u.items.map((it) => [norm(it[0]), u.id]))), used = { life: [], sc: [], mo: [], gr: [] };
 let n = 0;
 for (const g of SCHOOL) {
   if (g.can.length !== 4 || g.units.length !== 4) say(`${g.id}: 할 수 있는 일·단원은 4개`);
   if (!g.t || !g.ai) say(`${g.id}: 제목·AI 상황 없음`);
+  if (Array.isArray(g.ai) ? g.ai.length !== 3 || g.ai.some((a) => !a.t || !a.s) : g.sch === "p") say(`${g.id}: 고르는 AI 상황은 3개(제목 t·상황 s)`);
   for (const k of Object.keys(used)) used[k].push(...g[k]);
   g.units.forEach((u, ui) => {
     if (u.items.length !== 10) say(`${g.id}${"abcd"[ui]}: 표현 ${u.items.length}개`);
@@ -39,6 +40,7 @@ const props = new Set(ETScene.props), places = new Set(ETScene.places), moods = 
 for (const g of SCHOOL) {
   const m = SCHOOLPICS[g.id]; if (!m) { say(`${g.id}: 그림이 없음`); continue; }
   if (!places.has(m.talk)) say(`${g.id}: 대화 장소 ${m.talk}`);
+  if (Array.isArray(g.ai)) for (const a of g.ai) if (a.at && !places.has(a.at)) say(`${g.id}: AI 상황 “${a.t}”의 없는 장소 ${a.at}`);
   for (const k of [...ETCampus.friends(g.id), ...ETCampus.talkers(g.id)]) if (!person(k)) say(`${g.id}: 없는 사람 ${k}`);
   g.units.forEach((u, ui) => {
     const at = `${g.id}${"abcd"[ui]}`, [place, list = []] = m["abcd"[ui]] || [], same = new Set();

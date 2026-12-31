@@ -446,7 +446,7 @@ function askSpeak(s, ln) {
   q("gmHintB").onclick = () => { hint++; const h = q("gmHint"); h.hidden = false; h.textContent = hint > 1 && ln.key ? ln.key : A.hintText(ln.en); };
   q("gmModel").onclick = () => { helped = true; mySay(ln.en); const h = q("gmHint"); h.hidden = false; h.textContent = ln.en; };
   q("gmTypeB").onclick = () => { const t = q("gmType"); t.hidden = !t.hidden; if (!t.hidden) q("gmIn").focus(); };
-  const typed = () => { const v = q("gmIn").value.trim(); if (v) judge({ ...A.wordDiff(ln.en, v), text: v, via: "타이핑" }, true); };
+  const typed = () => { const v = q("gmIn").value.trim(); if (v) judge({ ...A.wordDiff(ln.en, v, true), text: v, via: "타이핑" }, true); };
   q("gmTypeGo").onclick = typed; q("gmIn").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); typed(); } };
   q("gmSkip").onclick = () => { missLine(s, ""); s.skip = true; hush(); bubble(ln, true); sub(ln.ko); props(beat(g.sc, g.m, s.i).props, true); mood("happy"); mySay(ln.en); panel('<div class="gm-fb" id="gmFb"></div>'); noteBox(`<b lang="en">${esc(ln.en)}</b><div>${esc(ln.ko || "")}</div>${s.again ? "" : '<div class="small" style="margin-top:3px">마지막에 한 번 더 나와요.</div>'}`); nextBtn(); };
 }

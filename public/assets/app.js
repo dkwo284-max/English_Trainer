@@ -963,11 +963,11 @@ function quiz(box, items, opts = {}) {
       let r = null;
       if (!skipped) {
         const sim = similarity(mine, it.en);
-        if (sim >= 95) r = { score: 100, ok: true, corrected: mine, natural: it.en, why: "정답과 거의 같아요!" };
+        if (sim === 100) r = { score: 100, ok: true, corrected: mine, natural: it.en, why: "정답과 같아요!" };
         else {
           res.innerHTML = `<div class="result"><span class="spinner"></span> AI 코치가 확인 중…</div>`;
           try { r = await ai("correct", { ko: it.ko, answer: it.en, mine, target: opts.target || "", context: ctx ? items.slice(0, i).map((p) => `${p.sp || ""}: ${p.en}`).join("\n") : "" }); }
-          catch (e) { r = { score: sim, ok: sim >= 80, corrected: mine, natural: it.en, why: `AI 확인을 못 해서 정답과 단어 일치율(${sim}%)로만 판단했어요. 맞다고 생각되면 '맞은 걸로'를 눌러요.`, offline: true }; }
+          catch (e) { r = { score: sim, ok: sim === 100, corrected: mine, natural: it.en, why: `AI 확인을 못 해서 정답과 단어 일치율(${sim}%)로만 판단했어요. 맞다고 생각되면 '맞은 걸로'를 눌러요.`, offline: true }; }
         }
       } else r = { score: 0, ok: false, corrected: "", natural: it.en, why: "정답을 소리 내어 3번 따라 말해 보세요." };
       const ok = !!r.ok;
@@ -1149,17 +1149,21 @@ function autoStop(rec, out, maxMs) {
   });
 }
 /** 목표 문장 단어마다 맞음/빠짐 표시 */
-function wordDiff(target, heard) {
+function wordDiff(target, heard, typed = false) {
   const words = String(target).split(/\s+/).filter(Boolean);
-  const ref = []; words.forEach((w, wi) => toks(w).forEach((t) => ref.push({ wi, t })));
+  const ref = wordToks(words);
   const hyp = toks(heard), R = ref.length, H = hyp.length;
   const m = Array.from({ length: R + 1 }, () => new Array(H + 1).fill(0));
   for (let i = 1; i <= R; i++) for (let j = 1; j <= H; j++) m[i][j] = editOk(ref[i - 1].t, hyp[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
-  const ok = new Set(); for (let i = R, j = H; i && j;) { if (editOk(ref[i - 1].t, hyp[j - 1]) && m[i][j] === m[i - 1][j - 1] + 1) { ok.add(i - 1); i--; j--; } else if (m[i - 1][j] >= m[i][j - 1]) i--; else j--; }
+  const ok = new Set(), used = new Set(); for (let i = R, j = H; i && j;) { if (editOk(ref[i - 1].t, hyp[j - 1]) && m[i][j] === m[i - 1][j - 1] + 1) { ok.add(i - 1); used.add(j - 1); i--; j--; } else if (m[i - 1][j] >= m[i][j - 1]) i--; else j--; }
   const wordOk = words.map((_, wi) => ref.filter((r) => r.wi === wi).every((r) => ok.has(ref.indexOf(r))));
-  const score = R ? Math.round((m[R][H] / Math.max(R, H)) * 100) : 0;
+  let score = R ? Math.round((m[R][H] / Math.max(R, H)) * 100) : 0;
+  const miss = ref.filter((_, k) => !ok.has(k)).map((r) => r.t), extra = hyp.filter((_, k) => !used.has(k));
+  // 타이핑은 모든 단어가 맞아야, 말하기는 시제·동사 형태가 맞아야 통과 (통과가 아니면 79% 를 넘지 않게)
+  const note = typed && (miss.length || extra.length) ? `타이핑은 모든 단어가 맞아야 통과예요${extra.length ? ` · 더 들어가거나 다른 말: ${extra.slice(0, 4).join(", ")}` : ""}` : slip(miss, extra) ? "시제나 동사 형태가 달라서 통과가 아니에요" : "";
+  if (note) score = Math.min(score, 79);
   const html = words.map((w, wi) => `<span class="${wordOk[wi] ? "dw-ok" : "dw-miss"}">${wrapWords(w)}</span>`).join(" ");
-  return { score, target, html, missed: words.filter((_, wi) => !wordOk[wi]).map((w) => w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9'’]+$/g, "")).filter(Boolean) };
+  return { score, note, target, html, missed: words.filter((_, wi) => !wordOk[wi]).map((w) => w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9'’]+$/g, "")).filter(Boolean) };
 }
 /** 한 문장 듣고 채점: { score, text, html, via } (소리가 없으면 null) */
 async function hearSentence(target, out) {
@@ -1399,7 +1403,7 @@ function startRoleplay(sc, custom, o = {}) {
 }
 const log_ = (k) => log(k);
 
-const hearHtml = (r) => `<div class="dwords en"${r.target ? ` data-en="${esc(r.target)}"` : ""}>${r.html}</div><div class="small muted">${r.via === "타이핑" ? "내가 쓴 문장" : `들린 말(${r.via})`}: “${esc(r.text)}”${r.missed.length ? ` · 다시 들어 볼 단어: <b>${r.missed.slice(0, 4).map(esc).join(", ")}</b>` : ""}</div>`;
+const hearHtml = (r) => `<div class="dwords en"${r.target ? ` data-en="${esc(r.target)}"` : ""}>${r.html}</div><div class="small muted">${r.via === "타이핑" ? "내가 쓴 문장" : `들린 말(${r.via})`}: “${esc(r.text)}”${r.missed.length ? ` · 다시 들어 볼 단어: <b>${r.missed.slice(0, 4).map(esc).join(", ")}</b>` : ""}</div>${r.note ? `<div class="small" style="color:var(--bad)">${esc(r.note)}</div>` : ""}`;
 
 // ── 원문 대조: 단어 정렬(LCS) ──
 const ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
@@ -1414,17 +1418,40 @@ function numWords(n) {
 const CONTR = [[/\bgonna\b/g, "going to"], [/\bwanna\b/g, "want to"], [/\bgotta\b/g, "got to"], [/\bkinda\b/g, "kind of"], [/\bsorta\b/g, "sort of"], [/\blemme\b/g, "let me"], [/\blet's\b/g, "let us"],
   [/\b(cannot|can't|cant)\b/g, "can not"], [/\b(won't|wont)\b/g, "will not"], [/\bshan't\b/g, "shall not"], [/\b(do|does|did|is|are|was|were|has|have|had|would|could|should|must|need|might)n'?t\b/g, "$1 not"],
   [/\bi'?m\b/g, "i am"], [/\b(you|they)'?re\b/g, "$1 are"], [/'re\b/g, " are"], [/\b(i|you|we|they|would|could|should|might|must)'?ve\b/g, "$1 have"], [/'ve\b/g, " have"], [/'ll\b/g, " will"],
-  [/\b(it|that|what|he|there|here|where)s\b/g, "$1 's"], [/([a-z])'s\b/g, "$1 's"], [/([a-z])'d\b/g, "$1 'd"]];
+  [/\b(that|what|he|there|here|where)s\b/g, "$1 's"], [/([a-z])'s\b/g, "$1 's"], [/([a-z])'d\b/g, "$1 'd"]];
 const ALT = { "'s": ["is", "has", "s"], "'d": ["would", "had", "d"] };
-const sameTok = (a, b) => a === b || !!(ALT[a]?.includes(b) || ALT[b]?.includes(a));
-const toks = (s) => norm(CONTR.reduce((t, [re, to]) => t.replace(re, to), norm(String(s).replace(/[-–—]/g, " ")))).split(" ").filter(Boolean).flatMap((w) => (/^\d+$/.test(w) ? numWords(w) : [w]));
+const sameTok = (a, b) => a === b || spell(a) === spell(b) || !!(ALT[a]?.includes(b) || ALT[b]?.includes(a));
+// 불규칙 동사·복수형: "원형:다른 꼴". 같은 낱말의 다른 꼴(likes/liked, drive/drove)은 오타가 아니라 문법 오류
+const IRR = {}, PP = new Set("broken driven written spoken taken given eaten seen gone done known grown thrown flown shown chosen forgotten fallen risen ridden hidden woken frozen stolen shaken bitten worn torn sworn begun drunk sung swum rung".split(" "));
+"be:am is are was were been being|have:has had having|do:does did done|go:goes went gone|get:got gotten|make:made|take:took taken|come:came|see:saw seen|know:knew known|think:thought|give:gave given|find:found|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began begun|keep:kept|hold:held|write:wrote written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke spoken|lead:led|grow:grew grown|lose:lost|fall:fell fallen|send:sent|build:built|understand:understood|draw:drew drawn|break:broke broken|spend:spent|rise:rose risen|drive:drove driven|buy:bought|wear:wore worn|choose:chose chosen|eat:ate eaten|sleep:slept|teach:taught|catch:caught|fight:fought|sell:sold|win:won|forget:forgot forgotten|fly:flew flown|ride:rode ridden|swim:swam swum|sing:sang sung|drink:drank drunk|throw:threw thrown|blow:blew blown|hide:hid hidden|wake:woke woken|ring:rang rung|freeze:froze frozen|steal:stole stolen|shake:shook shaken|bite:bit bitten|hang:hung|stick:stuck|feed:fed|lend:lent|shoot:shot|say:said|lay:laid|forgive:forgave forgiven|tear:tore torn|swear:swore sworn|man:men|woman:women|child:children|foot:feet|tooth:teeth|person:people".split("|").forEach((g) => { const [base, forms] = g.split(":"); forms.split(" ").forEach((f) => (IRR[f] = base)); });
+const AUX = new Set("am is are was were be been being have has had do does did will would can could shall should may might must 's 'd".split(" "));
+const participle = (w) => PP.has(w) || (/..ed$/.test(w) && !/^(need|feed|bleed|speed|succeed|proceed|exceed|shed|embed)$/.test(w));
+// 's·'d 는 뒤에 오는 말로 is/has, would/had 를 정함. 둘 다 되는 자리(he's gone, I'd put)만 그대로 둠
+const apos = (list) => list.map((t, i) => { const n = list[i + 1]; if (!n) return t;
+  if (t === "'s") return /^(been|got|gotten|had)$/.test(n) ? "has" : participle(n) ? t : "is";
+  if (t === "'d") return /^(been|better|got)$/.test(n) || participle(n) ? "had" : /^(put|come|run|become|let|set|cut)$/.test(n) ? t : "would";
+  return t; });
+// 미국·영국 철자
+const VAR = { jewellery: "jewelry", grey: "gray", tyre: "tire", tyres: "tires", mum: "mom", okay: "ok", programme: "program", programmes: "programs", practise: "practice", practised: "practiced", licence: "license", defence: "defense", pyjamas: "pajamas", cosy: "cozy", kerb: "curb", ageing: "aging", judgement: "judgment", aeroplane: "airplane", cheque: "check", learnt: "learned", dreamt: "dreamed", burnt: "burned", spelt: "spelled", centred: "centered" };
+const spell = (w) => VAR[w] || w.replace(/^(col|fav|neighb|behavi|flav|hum|harb|lab|hon)our/, "$1or").replace(/^(cent|met|lit|theat|fib)re(s?)$/, "$1er$2")
+  .replace(/^(travel|cancel|model|label|level|fuel)l(ed|ing|er|ers)$/, "$1$2").replace(/(\w{3,})is(e|ed|es|ing|er|ation|ations)$/, "$1iz$2").replace(/(analy|paraly)s(e|ed|es|ing)$/, "$1z$2").replace(/'/g, "");
+function bases(w) {
+  const out = new Set([w, IRR[w] || w]);
+  for (const [re, to] of [[/ie[sd]$/, "y"], [/es$/, ""], [/s$/, ""], [/ed$/, ""], [/ed$/, "e"], [/ing$/, ""], [/ing$/, "e"], [/(.)\1(ed|ing)$/, "$1"]]) { const b = w.replace(re, to); if (b !== w && b.length >= 3) out.add(b); }
+  return out;
+}
+/** 빠진 말(miss)·더 들어간 말(extra)에 시제·동사 형태 오류가 있는지 */
+const slip = (miss, extra) => miss.some((w) => AUX.has(w) || extra.some((h) => { const b = bases(h); return [...bases(w)].some((x) => b.has(x)); })) || extra.some((h) => AUX.has(h));
+const rawToks = (s) => norm(CONTR.reduce((t, [re, to]) => t.replace(re, to), norm(String(s).replace(/[-–—]/g, " ")))).split(" ").filter(Boolean).flatMap((w) => (/^\d+$/.test(w) ? numWords(w) : [w]));
+const toks = (s) => apos(rawToks(s));
+/** 단어마다 자른 뒤 문장 전체를 보고 's·'d 를 정함. wi = 몇 번째 단어에서 나왔는지 */
+function wordToks(words) {
+  const out = []; words.forEach((w, wi) => rawToks(w).forEach((t) => out.push({ wi, t })));
+  apos(out.map((r) => r.t)).forEach((t, i) => (out[i].t = t));
+  return out;
+}
 function editOk(a, b) {
-  if (sameTok(a, b)) return true;
-  if (a.replace(/'/g, "") === b.replace(/'/g, "")) return true;
-  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
-  let i = 0, j = 0, ed = 0;
-  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++ed > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
-  return ed + (a.length - i) + (b.length - j) <= 1;
+  return sameTok(a, b);   // 한 글자 차이는 봐주지 않음 (시제·수가 달라짐)
 }
 function alignMono(m, hypText) {
   const ref = []; m.lines.forEach((ln, li) => { for (const w of monoText(ln.en).split(/\s+/)) { const t = toks(w); t.forEach((x, k) => ref.push({ li, w: k === 0 ? w : "", t: x })); } });
@@ -2220,12 +2247,12 @@ function curSession(queueIn, title, endNote) {
     const typing = S.settings.curMode === "type", verb = typing ? "써" : "말해";
     const inBox = (id, ph) => typing ? `<textarea id="${id}" rows="2" placeholder="${ph}" autocapitalize="sentences" autocomplete="off" spellcheck="false" style="margin-bottom:6px"></textarea>` : "";
     // 말하기면 녹음·인식, 타이핑이면 쓴 문장을 같은 방식(단어별 대조)으로 채점. 학교 표현은 빈칸 부분이 맞았는지를 봄
-    const grade = (r) => { if (!r) return null; const j = x.sch && school((s) => s.judge(x, r.text)); return j ? { ...r, ...j } : { ...r, ok: r.score >= 80 }; };
+    const grade = (r) => { if (!r) return null; const j = x.sch && school((s) => s.judge(x, r.text, r.via === "타이핑")); return j ? { ...r, ...j } : { ...r, ok: r.score >= 80 }; };
     const answer = async (target, o, inId) => {
       if (!typing) return grade(await hearSentence(target, o));
       const el = $("#" + inId), v = (el?.value || "").trim();
       if (!v) { el?.focus(); return null; }
-      return grade({ ...wordDiff(target, v), text: v, via: "타이핑" });
+      return grade({ ...wordDiff(target, v, true), text: v, via: "타이핑" });
     };
     box.innerHTML = `<div class="cur-prog"><span>${i + 1}/${queue.length}</span><span class="muted">${x.g ? `🧩 ${kind === "review" ? "문법 복습" : "오늘의 문법"} · ${esc(x.gs.name)}` : kind === "review" ? "🔁 복습" : kind === "test" ? "📝 테스트" : x.sch ? `🏫 ${esc(x.unit.t)}` : `단원 ${x.ui + 1} · ${esc(x.unit.t)}`}</span></div>
       <div class="cur-mode" role="group" aria-label="답하는 방법"><button class="chip ${typing ? "" : "on"}" data-curmode="voice" aria-pressed="${!typing}">🎙 말하기</button><button class="chip ${typing ? "on" : ""}" data-curmode="type" aria-pressed="${typing}">⌨️ 타이핑</button></div>
@@ -2540,15 +2567,15 @@ function renderSpeak(v) {
 const FUNC_WORDS = new Set("a an the to of in on at for from with and or but so is are was were be been am do does did have has had will would can could should it its this that these those i you he she we they me him her us them my your his our their there here as if not no".split(" "));
 // 받아쓰기 채점: 정답 단어 하나하나가 맞았는지(순서 유지, LCS) 표시
 function dictDiff(exp, got) {
-  const words = exp.split(/\s+/).filter(Boolean), ref = [];
-  words.forEach((w, wi) => toks(w).forEach((t) => ref.push({ wi, t })));
+  const words = exp.split(/\s+/).filter(Boolean), ref = wordToks(words);
   const hyp = toks(got), m = ref.length, n = hyp.length;
   const L = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
   for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = sameTok(ref[i].t, hyp[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   let i = 0, j = 0;
   while (i < m && j < n) { if (sameTok(ref[i].t, hyp[j])) { ref[i].ok = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
   const ok = words.map((_, wi) => ref.every((r) => r.wi !== wi || r.ok));
-  const score = words.length ? Math.round((ok.filter(Boolean).length / words.length) * 100) : 0;
+  let score = words.length ? Math.round((ok.filter(Boolean).length / words.length) * 100) : 0;
+  if (ref.some((r) => !r.ok) || hyp.length !== ref.filter((r) => r.ok).length) score = Math.min(score, 89);
   return { words: words.map((w, k) => ({ w, ok: ok[k] })), score };
 }
 const hintText = (en) => en.split(/\s+/).map((w) => w[0] + "·".repeat(Math.max(0, w.replace(/[^A-Za-z0-9']/g, "").length - 1))).join(" ");
@@ -3004,7 +3031,7 @@ function renderVault(v) {
 // ── 장면 게임(game.js)에 넘겨주는 것: 상태는 동기화 때 통째로 바뀌므로 항상 S 를 다시 읽게 한다 ──
 game((g) => g.init({ get S() { return S; }, save, log, today, addDays, norm, esc, toast, speak, streak, daySent, dueCount: () => dueItems().length, addWrong, shadowResult, exprMark, recordSpeak, hearSentence, hearHtml, wordDiff, hintText, tappable, wrapWords, rvBtn, wdBtn, tapTip, todayScenario, openSheet, closeSheet, startRoleplay, newScenarioSheet, curSession, go, render }));
 // ── 원어민 학교(school.js)에 넘겨주는 것 ──
-school((s) => s.init({ get S() { return S; }, aiAccept, save, log, today, addDays, norm, toks, editOk, esc, toast, speak, tappable, wrapWords, rvBtn, wdBtn, tapTip, closeQuick, quickOpen: () => !!Q, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
+school((s) => s.init({ get S() { return S; }, aiAccept, save, log, today, addDays, norm, toks, wordToks, editOk, slip, esc, toast, speak, tappable, wrapWords, rvBtn, wdBtn, tapTip, closeQuick, quickOpen: () => !!Q, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
   todayLeft: () => ({ ...curTodayLeft(), doneNew: Math.min(curNewToday(), curQuota()), quota: curQuota(), doneGram: Math.min(gramNewToday(), gramQuota()), gramQuota: gramQuota(), test: !!curTestDue() }),
   gramInfo: (key) => { const g = GRAM_SETS.find((x) => x.key === key), xs = GRAM_LIST.filter((x) => x.gkey === key); return g && { name: g.name, seen: xs.filter((x) => curSt(x.id)).length, n: xs.length }; },
   openMono: (id) => { S.done["mpick:" + today()] = id; monoStep = "listen"; monoLast = null; save(); go("mono"); } }));

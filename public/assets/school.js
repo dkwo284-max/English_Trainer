@@ -76,22 +76,29 @@ const gramOrder = () => ring().flatMap((g) => g.gr), gramGrade = (key) => { cons
 // ── 채점: 빈칸 부분을 맞혔고 문장도 대체로 맞으면 통과. 줄임말·미국 영국 철자·발음이 같은 말은 같은 것으로 봄 ──────
 const SAME = [[/\bokay\b/g, "ok"], [/\bmom\b/g, "mum"], [/\balright\b/g, "all right"], [/(^| )'?(cause|cos|coz)\b/g, " because"]];   // 줄임말은 app.js 의 toks 가 맞춤
 const HOMO = Object.fromEntries([["to", "too", "two"], ["for", "four"], ["by", "buy", "bye"], ["there", "their"], ["here", "hear"], ["no", "know"], ["right", "write"], ["one", "won"], ["its", "it"], ["hole", "whole"], ["wait", "weight"], ["brake", "break"], ["way", "weigh"], ["our", "are"], ["then", "than"], ["your", "you"]].flatMap((g) => g.map((w) => [w, g[0]])));
-const toks = (s) => A.toks(SAME.reduce((t, [a, b]) => t.replace(a, b), A.norm(s)));
-const eq = (a, b) => A.editOk(a, b) || (HOMO[a] || a) === (HOMO[b] || b);
-/** 목표 단어(ref)마다 들린 말(hyp)에 순서대로 있었는지 */
-function align(ref, hyp) {
-  const R = ref.length, H = hyp.length, m = Array.from({ length: R + 1 }, () => new Array(H + 1).fill(0)), ok = new Array(R).fill(false);
-  for (let i = 1; i <= R; i++) for (let j = 1; j <= H; j++) m[i][j] = eq(ref[i - 1], hyp[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
-  for (let i = R, j = H; i && j;) { if (eq(ref[i - 1], hyp[j - 1]) && m[i][j] === m[i - 1][j - 1] + 1) { ok[i - 1] = true; i--; j--; } else if (m[i - 1][j] >= m[i][j - 1]) i--; else j--; }
-  return { ok, n: m[R][H] };
+const same_ = (s) => SAME.reduce((t, [a, b]) => t.replace(a, b), A.norm(s)), toks = (s) => A.toks(same_(s));
+const eq = (a, b) => A.editOk(a, b) || (HOMO[a] || a) === (HOMO[b] || b);   // 발음이 같은 말은 말하기에서만 봐줌
+/** 목표 단어(ref)마다 들린 말(hyp)에 순서대로 있었는지. used = 짝이 지어진 hyp 자리 */
+function align(ref, hyp, same) {
+  const R = ref.length, H = hyp.length, m = Array.from({ length: R + 1 }, () => new Array(H + 1).fill(0)), ok = new Array(R).fill(false), used = new Set();
+  for (let i = 1; i <= R; i++) for (let j = 1; j <= H; j++) m[i][j] = same(ref[i - 1], hyp[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
+  for (let i = R, j = H; i && j;) { if (same(ref[i - 1], hyp[j - 1]) && m[i][j] === m[i - 1][j - 1] + 1) { ok[i - 1] = true; used.add(j - 1); i--; j--; } else if (m[i - 1][j] >= m[i][j - 1]) i--; else j--; }
+  return { ok, n: m[R][H], miss: ref.filter((_, i) => !ok[i]), extra: hyp.filter((_, j) => !used.has(j)) };
 }
-function judge(x, text) {
+function judge(x, text, typed) {
   const a = x.raw.indexOf("["), b = x.raw.indexOf("]") - 1, ref = [], words = []; let at = 0;
-  for (const w of x.x.split(/(\s+)/)) { if (/\S/.test(w)) { const wi = words.length, k = at < b && at + w.length > a; words.push(w); for (const t of toks(w)) ref.push({ wi, k, t }); } at += w.length; }
-  const hyp = toks(text), { ok, n } = align(ref.map((r) => r.t), hyp), key = ref.filter((r) => r.k), hit = ref.filter((r, i) => r.k && ok[i]).length / (key.length || 1);
-  const only = align(key.map((r) => r.t), hyp), alone = hyp.length && only.n / Math.max(key.length, hyp.length) >= .8;   // 빈칸 부분만 말해도 맞은 것으로 봄
-  const score = Math.round((n / Math.max(ref.length, hyp.length, 1)) * 100);
-  return { ok: (hit >= .8 && score >= 60) || !!alone, score: alone ? 100 : score,
+  const keys = [];
+  for (const w of x.x.split(/(\s+)/)) { if (/\S/.test(w)) { words.push(w); keys.push(at < b && at + w.length > a); } at += w.length; }
+  for (const r of A.wordToks(words.map(same_))) ref.push({ ...r, k: keys[r.wi] });
+  const hyp = toks(text), same = typed ? A.editOk : eq, all = align(ref.map((r) => r.t), hyp, same), { ok, n } = all;
+  const key = ref.filter((r) => r.k), hit = ref.filter((r, i) => r.k && ok[i]).length / (key.length || 1);
+  const only = align(key.map((r) => r.t), hyp, same), alone = hyp.length && only.n / Math.max(key.length, hyp.length) >= .8;   // 빈칸 부분만 말해도 맞은 것으로 봄
+  let score = Math.round((n / Math.max(ref.length, hyp.length, 1)) * 100), pass;
+  // 타이핑: 문장 전체나 빈칸 부분이 한 단어도 틀리지 않아야 함. 말하기: 비율이 넘어도 시제·동사 형태가 틀리면 안 됨
+  if (typed) pass = [all, only].some((r, i) => hyp.length === r.n && r.n === (i ? key : ref).length);
+  else { const r = alone ? only : all; pass = ((hit >= .8 && score >= 60) || !!alone) && !A.slip(r.miss, r.extra); }
+  score = pass ? (alone ? 100 : score) : Math.min(score, 79);
+  return { ok: pass, score,
     html: words.map((w, wi) => `<span class="${ref.every((r, i) => r.wi !== wi || ok[i]) ? "dw-ok" : "dw-miss"}">${A.wrapWords(w)}</span>`).join(" "), target: x.x, text };
 }
 /** 빈칸이 뚫린 영어 문장. 빈칸 앞뒤 단어도 눌러서 뜻을 볼 수 있고, 그때 빈칸은 가려 둠(data-mask) */
@@ -437,7 +444,7 @@ async function runAct(v, k, q, b = $(`[data-r="${k}"]`, v)) {
   if (k === "mic") {
     if (r.set || r.busy) return; const out = $("#scOut", v), inp = $("#scIn", v); let text = "";
     if (inp) { text = inp.value.trim(); if (!text) return inp.focus(); } else { r.busy = 1; hush(); try { const h = await A.hearSentence(x.x, out); text = h?.text || ""; } catch (e) { out.textContent = e.message; } r.busy = 0; if (V.run !== r || !out.isConnected || !text) return; }
-    const j = judge(x, text); r.tries++; q.said = text;
+    const j = judge(x, text, !!inp); r.tries++; q.said = text;
     if (j.ok) return settle(v, true, -1, j);
     out.innerHTML = `<div>${inp ? "내가 쓴 말" : "들린 말"}: “${esc(text)}”</div>${r.tries < 2 ? "한 번 더 해 보세요." : ""}`;
     if (r.tries >= 2) settle(v, false, -1, j);

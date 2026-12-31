@@ -181,7 +181,7 @@ JSON: {"best":"most natural spoken version","casual":"more casual/Kiwi version",
 
   correct: ({ ko, answer, mine, context, target }) => `Korean prompt: "${ko}"
 ${target ? "The learner is practising: " + target + ". The \"natural\" version MUST keep this same structure/tense (do not rephrase into a different sentence pattern or tense).\n" : ""}${context ? "Dialogue so far:\n" + context + "\n" : ""}${answer ? 'Reference answer: "' + answer + '"\n' : ""}Learner's English: "${mine}"
-Judge whether the learner's sentence is correct, natural spoken English that conveys the Korean meaning (other natural wordings are fine).
+Judge whether the learner's sentence is correct, natural spoken English that conveys the Korean meaning (other natural wordings are fine). A contraction and its full form (would've / would have, hadn't / had not, I'm / I am) are always equally correct: never lower the score, correct or comment on that difference.
 JSON: {"score":0-100,"ok":true if score>=80,"corrected":"minimal correction of the learner's sentence (same if fine)","natural":"how a native would say it","why":"Korean explanation of the main problems or praise (1-3 sentences)","points":["short Korean grammar/expression points (max 3)"],"types":[up to 3 of exactly these labels for the learner's mistakes, empty array if none: "관사","시제","전치사","어순","어휘 선택","수 일치","구어체 표현","기타"]}`,
 
   roleplay: ({ scenario, roles, history, mine, targets }) => `Live spoken role-play for a Korean adult learner living in Auckland. Situation: "${scenario}". Roles: ${roles}. YOU play B; the learner plays A.

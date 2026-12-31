@@ -453,11 +453,11 @@ function listen(lang = "en-NZ") {
   });
 }
 function similarity(a, b) {
-  const x = norm(a).split(" "), y = norm(b).split(" ");
-  if (!x[0] || !y[0]) return 0;
+  const x = toks(a), y = toks(b);
+  if (!x.length || !y.length) return 0;
   const m = Array.from({ length: x.length + 1 }, () => new Array(y.length + 1).fill(0));
   for (let i = 1; i <= x.length; i++) for (let j = 1; j <= y.length; j++)
-    m[i][j] = x[i - 1] === y[j - 1] ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
+    m[i][j] = sameTok(x[i - 1], y[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
   return Math.round((m[x.length][y.length] / Math.max(x.length, y.length)) * 100);
 }
 
@@ -1404,9 +1404,16 @@ function numWords(n) {
   if (n < 100) return n % 10 ? [TENS[Math.floor(n / 10)], ONES[n % 10]] : [TENS[n / 10]];
   return [ONES[Math.floor(n / 100)], "hundred", ...(n % 100 ? numWords(n % 100) : [])];
 }
-const toks = (s) => norm(String(s).replace(/[-–—]/g, " ")).split(" ").filter(Boolean).flatMap((w) => (/^\d+$/.test(w) ? numWords(w) : [w]));
+// 줄임말은 풀어 쓴 말과 같게 채점 (would've = would have, hadnt = had not). 's·'d 는 뜻이 둘이라 그대로 떼어 두고 editOk 에서 맞춤
+const CONTR = [[/\bgonna\b/g, "going to"], [/\bwanna\b/g, "want to"], [/\bgotta\b/g, "got to"], [/\bkinda\b/g, "kind of"], [/\bsorta\b/g, "sort of"], [/\blemme\b/g, "let me"], [/\blet's\b/g, "let us"],
+  [/\b(cannot|can't|cant)\b/g, "can not"], [/\b(won't|wont)\b/g, "will not"], [/\bshan't\b/g, "shall not"], [/\b(do|does|did|is|are|was|were|has|have|had|would|could|should|must|need|might)n'?t\b/g, "$1 not"],
+  [/\bi'?m\b/g, "i am"], [/\b(you|they)'?re\b/g, "$1 are"], [/'re\b/g, " are"], [/\b(i|you|we|they|would|could|should|might|must)'?ve\b/g, "$1 have"], [/'ve\b/g, " have"], [/'ll\b/g, " will"],
+  [/\b(it|that|what|he|there|here|where)s\b/g, "$1 's"], [/([a-z])'s\b/g, "$1 's"], [/([a-z])'d\b/g, "$1 'd"]];
+const ALT = { "'s": ["is", "has", "s"], "'d": ["would", "had", "d"] };
+const sameTok = (a, b) => a === b || !!(ALT[a]?.includes(b) || ALT[b]?.includes(a));
+const toks = (s) => norm(CONTR.reduce((t, [re, to]) => t.replace(re, to), norm(String(s).replace(/[-–—]/g, " ")))).split(" ").filter(Boolean).flatMap((w) => (/^\d+$/.test(w) ? numWords(w) : [w]));
 function editOk(a, b) {
-  if (a === b) return true;
+  if (sameTok(a, b)) return true;
   if (a.replace(/'/g, "") === b.replace(/'/g, "")) return true;
   if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0, ed = 0;
@@ -1419,6 +1426,7 @@ function alignMono(m, hypText) {
   const L = Array.from({ length: n + 1 }, () => new Uint16Array(M + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = M - 1; j >= 0; j--) L[i][j] = editOk(ref[i].t, hyp[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   let i = 0, j = 0; while (i < n && j < M) { if (editOk(ref[i].t, hyp[j]) && L[i][j] === L[i + 1][j + 1] + 1) { ref[i].ok = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  let head; for (const r of ref) { if (r.w) head = r; else if (head && !r.ok) head.part = true; }
   return { ref, hypN: hyp.length, matched: ref.filter((r) => r.ok).length };
 }
 
@@ -1634,7 +1642,7 @@ function showMonoResult(m) {
     body = `<div class="stats" style="margin:8px 0"><div class="stat"><b>${r.acc}%</b><span>완독률</span></div><div class="stat"><b>${r.wpm}</b><span>분당 단어</span></div><div class="stat"><b>${Math.round(r.dur)}초</b><span>걸린 시간</span></div></div>
       ${r.saved ? `<p class="small" style="margin:0 0 6px">📥 단어를 많이 놓친 ${r.saved}문장을 복습함에 저장했어요.</p>` : ""}
       <p class="small muted" style="margin:0 0 6px">${r.acc >= 90 ? "아주 좋아요! 거의 다 또렷하게 들렸어요 👏" : r.acc >= 70 ? "좋아요. 빨간 단어만 따로 몇 번 소리 내 보세요." : "빨간 단어가 잘 안 들렸어요. ② 같이 읽기로 한 번 더 듣고 다시 해 보세요."} ${r.wpm < 100 ? "속도는 조금 더 붙여도 돼요." : r.wpm > 165 ? "조금 천천히 또박또박 해도 돼요." : ""}</p>
-      <div class="mdiff">${byLine.map((ws) => `<p>${ws.filter((x) => x.w).map((x) => `<span class="${x.ok ? "ok" : "miss"}">${esc(x.w)}</span>`).join(" ")}</p>`).join("")}</div>
+      <div class="mdiff">${byLine.map((ws) => `<p>${ws.filter((x) => x.w).map((x) => `<span class="${x.ok && !x.part ? "ok" : "miss"}">${esc(x.w)}</span>`).join(" ")}</p>`).join("")}</div>
       <details class="small muted"><summary>들린 그대로 보기</summary><p>${esc(r.text || "(들린 말 없음)")}</p></details>`;
   }
   box.innerHTML = `<div class="row spread"><h3>방금 낭독</h3><span class="small muted">${esc(({ solo: "혼자 읽기", "erase:full": "지우기 1", "erase:key": "지우기 2", "erase:first": "지우기 3", "erase:cue": "지우기 4" })[r.mode] || r.mode)}</span></div>
@@ -2517,15 +2525,16 @@ function renderSpeak(v) {
 const FUNC_WORDS = new Set("a an the to of in on at for from with and or but so is are was were be been am do does did have has had will would can could should it its this that these those i you he she we they me him her us them my your his our their there here as if not no".split(" "));
 // 받아쓰기 채점: 정답 단어 하나하나가 맞았는지(순서 유지, LCS) 표시
 function dictDiff(exp, got) {
-  const ew = exp.split(/\s+/).filter(Boolean), gw = got.split(/\s+/).filter(Boolean).map(norm);
-  const en = ew.map(norm), m = en.length, n = gw.length;
+  const words = exp.split(/\s+/).filter(Boolean), ref = [];
+  words.forEach((w, wi) => toks(w).forEach((t) => ref.push({ wi, t })));
+  const hyp = toks(got), m = ref.length, n = hyp.length;
   const L = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = en[i] === gw[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const ok = new Array(m).fill(false);
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = sameTok(ref[i].t, hyp[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   let i = 0, j = 0;
-  while (i < m && j < n) { if (en[i] === gw[j]) { ok[i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
-  const score = m ? Math.round((ok.filter(Boolean).length / m) * 100) : 0;
-  return { words: ew.map((w, k) => ({ w, ok: ok[k] })), score };
+  while (i < m && j < n) { if (sameTok(ref[i].t, hyp[j])) { ref[i].ok = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  const ok = words.map((_, wi) => ref.every((r) => r.wi !== wi || r.ok));
+  const score = words.length ? Math.round((ok.filter(Boolean).length / words.length) * 100) : 0;
+  return { words: words.map((w, k) => ({ w, ok: ok[k] })), score };
 }
 const hintText = (en) => en.split(/\s+/).map((w) => w[0] + "·".repeat(Math.max(0, w.replace(/[^A-Za-z0-9']/g, "").length - 1))).join(" ");
 

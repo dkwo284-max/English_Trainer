@@ -74,8 +74,7 @@ function next(n, life) {
 const gramOrder = () => ring().flatMap((g) => g.gr), gramGrade = (key) => { const g = D.find((y) => y.gr.includes(key)); return g ? gname(g) : ""; };
 
 // ── 채점: 빈칸 부분을 맞혔고 문장도 대체로 맞으면 통과. 줄임말·미국 영국 철자·발음이 같은 말은 같은 것으로 봄 ──────
-const SAME = [[/\bgonna\b/g, "going to"], [/\bwanna\b/g, "want to"], [/\bgotta\b/g, "got to"], [/\bkinda\b/g, "kind of"], [/\bsorta\b/g, "sort of"], [/\blemme\b/g, "let me"], [/\bcannot\b/g, "can not"], [/\bcan't\b/g, "can not"], [/\bwon't\b/g, "will not"], [/n't\b/g, " not"], [/\bi'm\b/g, "i am"], [/\blet's\b/g, "let us"],
-  [/\b(it|that|what|he|she|there|here|who|where|how|when|everything|something|nothing|one)'s\b/g, "$1 is"], [/'re\b/g, " are"], [/'ve\b/g, " have"], [/'ll\b/g, " will"], [/'d\b/g, " would"], [/\bokay\b/g, "ok"], [/\bmom\b/g, "mum"], [/\balright\b/g, "all right"], [/(^| )'?(cause|cos|coz)\b/g, " because"]];
+const SAME = [[/\bokay\b/g, "ok"], [/\bmom\b/g, "mum"], [/\balright\b/g, "all right"], [/(^| )'?(cause|cos|coz)\b/g, " because"]];   // 줄임말은 app.js 의 toks 가 맞춤
 const HOMO = Object.fromEntries([["to", "too", "two"], ["for", "four"], ["by", "buy", "bye"], ["there", "their"], ["here", "hear"], ["no", "know"], ["right", "write"], ["one", "won"], ["its", "it"], ["hole", "whole"], ["wait", "weight"], ["brake", "break"], ["way", "weigh"], ["our", "are"], ["then", "than"], ["your", "you"]].flatMap((g) => g.map((w) => [w, g[0]])));
 const toks = (s) => A.toks(SAME.reduce((t, [a, b]) => t.replace(a, b), A.norm(s)));
 const eq = (a, b) => A.editOk(a, b) || (HOMO[a] || a) === (HOMO[b] || b);

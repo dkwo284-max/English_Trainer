@@ -434,6 +434,11 @@ async function callAI0(env, prompt, task, engine) {
   if (task === "native") {   // 문장 체크: 복습 카드로 남는 답이라 Gemini Flash 로만(Llama 는 틀린 문장을 맞다고 하고, Flash-Lite 는 뜻을 잘못 읽는 일이 있음). 가끔 오래 멈춰서 6초 안에 안 오면 같은 요청을 하나 더 보내 먼저 온 답을 씀
     if (!env.GEMINI_API_KEY) throw new Error("Gemini 키 없음");
     const ask = (t, models) => callGemini(env, prompt, t, models).then((r) => { if (!VALID.native(r) || hasBad(r)) throw new Error("내용 부족·깨짐" + (engine === "lite" ? " " + JSON.stringify(r).slice(0, 700) : "")); return tag("gemini")(r); });
+    if (engine === "g:list") {   // (임시) 쓸 수 있는 모델 이름만
+      const g = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": env.GEMINI_API_KEY } }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
+      let c = []; try { c = (await env.AI.models({ task: "Text Generation", per_page: 100, hide_experimental: false })).map((m) => m.name); } catch (e) { c = [String(e)]; }
+      return { gemini: (g.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m) => `${m.name.replace("models/", "")}|${m.displayName}|think:${m.thinking ? 1 : 0}`), cf: c, err: g.error ? String(g.error.message || g.error).slice(0, 200) : "" };
+    }
     if (engine === "lite") return await ask("native", ["gemini-flash-lite-latest"]);
     if (engine.startsWith("g:")) return await ask("native", [engine.slice(2)]);
     if (engine.startsWith("cf:")) {

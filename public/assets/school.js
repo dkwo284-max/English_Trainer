@@ -304,7 +304,7 @@ function home(v) {
       : t.left ? `<button class="btn primary big" data-sc="go">${t.doneNew ? "오늘 수업 이어 하기" : "오늘 수업 시작하기"} (${t.left}개)</button>` : `<button class="btn big" data-sc="more">10개 더 하기</button>`}
       <div class="row sc-btns"><button class="btn sm ${V.run ? "hot" : ""}" data-sc="map">${V.run ? "풀던 문제 이어 풀기" : MAPNAME}</button><button class="btn sm" data-sc="grade">${gname(g)} ${U(g.sch).room}</button>${ready ? `<button class="btn sm hot" data-sc="exam">${U(g.sch).exam} 보기</button>` : ""}${t.test ? `<button class="btn sm" data-sc="week">주간 테스트</button>` : ""}</div>`}</div>`;
   if (old) old.remove();
-  v.prepend(card);
+  ($("#homeSlot", v) || v).prepend(card);
   bind(card);
 }
 const toHash = (h) => { if (location.hash.slice(1) === h) A.go(h); else location.hash = h; };

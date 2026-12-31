@@ -210,7 +210,7 @@ function home(v) {
     <div class="tg-map"><div class="tg-scroll" tabindex="0" role="region" aria-label="동네 지도(옆으로 밀어 보기)"><div class="tg-world" style="--w:${W};--h:${H}">${townHtml()}${es.map((s) => pin(s.id, SC[s.id].st, SC[s.id].short, g.stars[s.id] || 0)).join("")}${pin("hall", "stickynote:내/상황", "내 상황", null)}<div class="tg-ava">${T.avatar()}</div></div></div>
       <button class="tg-nav l" data-nav="-1" aria-label="왼쪽으로">‹</button><button class="tg-nav r" data-nav="1" aria-label="오른쪽으로">›</button>${unseen.length && unseen.length < es.length ? `<button class="tg-new" data-unseen>안 가 본 곳 ${unseen.length} ›</button>` : ""}</div>
     <div class="tg-place">${placeHtml(td)}</div><div class="tg-qs">${questHtml()}</div><button class="tg-fold" data-fold>${A.S.settings.mapFold ? "동네 지도 펼치기 ⌄" : "지도 접기 ⌃"}</button>`;
-  v.prepend(el);
+  ($("#homeSlot", v) || v).prepend(el);
   const box = $(".tg-scroll", el), ava = $(".tg-ava", el), place = $(".tg-place", el), mh = () => box.clientHeight || 300;
   const put = (id) => { const s = spotOf(id); ava.style.left = (s.x / W) * 100 + "%"; ava.style.top = ((s.y + (s.y < 300 ? 13 : 8)) / H) * 100 + "%"; };
   const look = (id, smooth) => { const left = (spotOf(id).x / H) * mh() - box.clientWidth / 2; box.scrollTo({ left, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" }); };

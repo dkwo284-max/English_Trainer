@@ -442,8 +442,8 @@ async function callAI0(env, prompt, task, engine) {
     if (engine === "lite") return await ask("native", ["gemini-flash-lite-latest"]);
     if (engine.startsWith("g:")) return await ask("native", [engine.slice(2)]);
     if (engine.startsWith("cf:")) {
-      const m = engine.slice(3), oss = m.includes("gpt-oss");
-      const out = await env.AI.run(m, oss ? { instructions: SYS, input: prompt, reasoning: { effort: "low" } } : { messages: [{ role: "system", content: SYS }, { role: "user", content: prompt }], max_tokens: 3000, temperature: 0.2 });
+      const [m, o] = engine.slice(3).split("|"), oss = m.includes("gpt-oss");
+      const out = await env.AI.run(m, oss ? { instructions: SYS, input: prompt, reasoning: { effort: "low" } } : { messages: [{ role: "system", content: SYS }, { role: "user", content: prompt }], max_tokens: 4000, temperature: 0.2, ...(o ? JSON.parse(o) : {}) });
       const text = typeof out === "string" ? out : out?.output?.filter((x) => x.type === "message").flatMap((x) => x.content || []).map((x) => x.text || "").join("") || out?.response || out?.choices?.[0]?.message?.content || JSON.stringify(out).slice(0, 500);
       let r; try { r = shape(task, typeof text === "object" ? text : parseJsonLoose(text)); } catch { throw new Error("형식 " + String(text).slice(0, 400)); }
       return tag(m)(r);

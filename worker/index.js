@@ -188,7 +188,7 @@ ${rows.map((r, i) => `${i + 1}. [${r.ko ? "Korean" : "English"}] ${r.t}`).join("
 
 For an [English] sentence:
 - "fixed": the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other.
-- "errors": one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"Korean, one short sentence: why","type":"exactly one of 관사, 시제, 전치사, 어순, 어휘 선택, 수 일치, 구어체 표현, 기타"}. [] if you changed nothing.
+- "errors": one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"why, one short Korean sentence in 해요체","type":"exactly one of 관사, 시제, 전치사, 어순, 어휘 선택, 수 일치, 구어체 표현, 기타"}. [] if you changed nothing.
 - "score": 1-10, how natural "fixed" sounds in everyday speech (10 = exactly what a native would say, 8 = a native could say it, 5 = correct but nobody puts it that way).
 - "en": what a native speaker would say. If a native could say "fixed" as it is, "en" MUST be identical to "fixed"; put other good wordings in "alts". Reword only when "fixed" sounds translated, stiff or odd, and keep the learner's meaning.
 For a [Korean] sentence (it may be rough, spoken, or mixed with English words):
@@ -196,8 +196,8 @@ For a [Korean] sentence (it may be rough, spoken, or mixed with English words):
 - "fixed": "", "errors": [], "score": 10.
 For every sentence:
 - Keep "en" neutral English that any native speaker understands: no slang and no Kiwi-only word unless the learner used it.
-- "ko": the Korean meaning of "en" as one complete, natural Korean sentence (구어 해요체). If the learner wrote Korean, stay close to their wording but correct any mistake.
-- "why": 1-2 short Korean sentences about the wording worth remembering in "en" (why a native says it this way, or when to use it). No praise.
+- "ko": the Korean meaning of "en" as one complete, natural Korean sentence, always polite 해요체 (never 반말). If the learner wrote Korean, stay close to their wording but correct any mistake.
+- "why": 1-2 short Korean sentences in 해요체 about the wording worth remembering in "en" (why a native says it this way, or when to use it). Explain the English only: no praise and no remarks about how Korean works.
 - "alts": up to 2 other sentences a native would really say for the same meaning, clearly different in tone: {"en":"...","ko":"its Korean meaning in the same tone","when":"very short Korean label, e.g. 친한 사이, 정중하게, 뉴질랜드식"}. [] if there is no good one.
 - "key": the most useful phrase of "en", 2-5 words copied exactly from it. "keyKo": its short Korean meaning.
 JSON: {"items":[{"n":1,"fixed":"...","errors":[{"wrong":"...","right":"...","note":"...","type":"..."}],"score":9,"en":"...","ko":"...","why":"...","alts":[{"en":"...","ko":"...","when":"..."}],"key":"...","keyKo":"..."}]} — exactly ${rows.length} item${rows.length > 1 ? "s" : ""}, "n" is the sentence number.`; },
@@ -311,7 +311,7 @@ async function callGemini(env, prompt, task) {
   const fast = FAST_TASKS.has(task) && task !== "best";
   // 한국어 다듬기는 Flash-Lite 먼저: Flash 는 자주 과부하(503), Hydrogen 은 30초를 넘겨 끊김(2026-12-28 확인)
   // 문장 체크는 정확도가 먼저라 Flash 부터. '다시 확인'(native_best)은 Gemini 4 부터
-  const order = task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : task === "native" ? ["gemini-flash-latest", "gemini-flash-lite-latest"] : task === "native_best" ? ["gemini-4-hydrogen", "gemini-flash-latest"] : fast ? FAST : SLOW;
+  const order = task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : task === "native" ? ["gemini-flash-lite-latest"] : task === "native_best" ? ["gemini-4-hydrogen", "gemini-flash-latest"] : fast ? FAST : SLOW;
   for (const model of order) {
     let noThink = !model.startsWith("gemini-4") && !model.includes("lite");   // 생각 끄기(Flash-Lite 는 이 설정을 400 으로 거절). 거절하면 설정 없이 한 번 더
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -433,7 +433,7 @@ async function callAI0(env, prompt, task, engine) {
       ? callGemini(env, prompt, engine === "best" ? "native_best" : "native").then((r) => { if (!VALID.native(r) || hasBad(r)) throw new Error("내용 부족·깨짐"); return tag("gemini")(r); })
       : Promise.reject(new Error("Gemini 키 없음"));
     if (!env.AI) return await gem;
-    let timer; const wait = new Promise((res) => { timer = setTimeout(res, engine === "best" ? 25000 : 9000); });
+    let timer; const wait = new Promise((res) => { timer = setTimeout(res, engine === "best" ? 25000 : 14000); });
     const backup = Promise.race([wait, gem.then(() => new Promise(() => {}), () => {})]).then(() => callCF(env, prompt, task, CF_BEST, { maxTokens: 3000, timeout: 25000 }).then(tag("llama70b")));
     try { return await Promise.any([gem, backup]); } catch (e) { throw new Error((e.errors || [e]).map((x) => x.message).join(" / ") || "AI 실패"); } finally { clearTimeout(timer); }
   }

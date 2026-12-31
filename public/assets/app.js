@@ -930,15 +930,18 @@ function splitSay(text) {
   return out;
 }
 /** 판정 v: ko 한국어로 씀 · same 그대로 맞음 · nat 문법은 맞고 원어민은 다르게 말함 · fix 고칠 곳 있음 · soft 고칠 곳은 없는데 다듬음.
- *  줄임말·대소문자·미국/영국 철자만 다른 것은 틀린 것이 아님. 고칠 곳을 적고도 문장은 안 고친 답이면 고쳐 넣어, 틀린 문장이 복습에 들어가지 않게 함 */
+ *  줄임말·대소문자·미국/영국 철자만 다른 것은 틀린 것이 아님. 고칠 곳을 적고도 문장은 안 고친 답이면 고쳐 넣어, 틀린 문장이 복습에 들어가지 않게 함
+ *  (고칠 말이 "enjoyed... very much"처럼 줄여져 있어 끼워 넣을 수 없으면 깨진 답으로 보고 null) */
 function nativeVerdict(x) {
+  if (!ncFine(x)) return null;
   if (x.isKo) return { ...x, v: "ko", errors: [], fixed: "" };
   const eq = (a, b) => similarity(a, b) === 100, src = x.src;
   const swap = (t, a, b) => { if (!a) return t; const re = new RegExp(`(^|[^A-Za-z'’])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z'’])`, "i"); return t.replace(re, (m, p) => p + b).replace(/\s+/g, " ").trim(); };
   let en = x.en, fixed = x.fixed || x.en, errors = (x.errors || []).filter((e) => !eq(e.wrong || "", e.right || ""));
   if (errors.length && eq(fixed, src)) {
     errors = errors.filter((e) => swap(src, e.wrong, e.right) !== src);
-    fixed = errors.reduce((t, e) => swap(t, e.wrong, e.right), fixed);
+    fixed = errors.some((e) => /\.\.|…|\s\/\s/.test(e.right || "")) ? (eq(en, src) ? "" : en) : errors.reduce((t, e) => swap(t, e.wrong, e.right), fixed);
+    if (!fixed) return null;
   }
   if (errors.length && eq(en, src)) en = fixed;
   return { ...x, en, fixed, errors, v: errors.length ? "fix" : !eq(fixed, src) ? "soft" : !eq(en, src) ? "nat" : "same" };
@@ -951,9 +954,9 @@ function ncRefresh() {
 }
 const NC = { list: [], busy: false, text: "", note: "", err: "", dirty: false }, NC_SRC = "문장 체크", NC_MAX = 5;
 const ncFine = (x) => !!x && /[A-Za-z]/.test(x.en || "") && /[가-힣]/.test(x.ko || "") && !looksBroken(x.en) && !looksBroken(x.ko);
-/** 답 하나를 판정해서 원어민 문장을 복습에 넣음. again: '다시 확인'으로 바뀐 답(문장 수는 다시 세지 않음) */
-function ncTake(x, again) {
-  const c = nativeVerdict(x), w = rvRow(c.en), ko = c.v === "ko", types = [...new Set(c.errors.map((e) => e.type))].filter((t) => ERR_TYPES.includes(t));
+/** 판정이 끝난 답 하나의 원어민 문장을 복습에 넣음. again: '다시 확인'으로 바뀐 답(문장 수는 다시 세지 않음) */
+function ncTake(c, again) {
+  const w = rvRow(c.en), ko = c.v === "ko", types = [...new Set(c.errors.map((e) => e.type))].filter((t) => ERR_TYPES.includes(t));
   c.o = { en: c.en, ko: c.ko, why: c.why, src: NC_SRC, koOk: c.ko, mine: ko || c.v === "same" ? "" : c.src, types, koSaid: ko ? c.src : "" };
   if (w && !w.mastered) return c;   // 이미 복습 중이면 기록을 건드리지 않음
   if (!w || c.v !== "same") c.added = toggleReview(c.o) === "on";   // 다 익힌 문장을 이번에도 맞게 썼으면 다시 넣지 않음
@@ -970,11 +973,11 @@ async function nativeCheck(text) {
   const pick = rows.slice(0, NC_MAX), rest = rows.slice(NC_MAX), sent = pick.join("\n");
   Object.assign(NC, { list: [], busy: true, text, note: "", err: "" }); inp?.blur(); ncDraw();
   try {
-    const r = await ai("native", { text: sent }), got = pick.map((src, i) => { const x = (r.items || []).find((y) => +y.n === i + 1); return x && { ...x, src, isKo: isKo(src) }; });
-    const miss = pick.filter((_, i) => !ncFine(got[i]));
+    const r = await ai("native", { text: sent }), got = pick.map((src, i) => { const x = (r.items || []).find((y) => +y.n === i + 1); return x ? nativeVerdict({ ...x, src, isKo: isKo(src) }) : null; });
+    const miss = pick.filter((_, i) => !got[i]);
     if (miss.length) lsDel(aiCacheKey("native", { text: sent }));
     if (miss.length === pick.length) throw new Error("답이 깨져서 왔어요. 다시 눌러 주세요");
-    NC.list = got.filter(ncFine).map((x) => ncTake(x)); NC.list.forEach((c) => (c.sent = sent));
+    NC.list = got.filter(Boolean).map((c) => ncTake(c)); NC.list.forEach((c) => (c.sent = sent));
     NC.text = [...miss, ...rest].join("\n");
     NC.note = miss.length ? `${miss.length}문장은 답이 깨져서 입력칸에 남겨 두었어요.` : rest.length ? `한 번에 ${NC_MAX}문장씩 봐요. 남은 ${rest.length}문장은 입력칸에 있어요.` : "";
     const box = $("#nIn"); if (box) { if (box.value === text) box.value = NC.text; }
@@ -986,15 +989,14 @@ async function nativeCheck(text) {
 async function ncRedo(c) {
   if (c.busy) return; Object.assign(c, { busy: true, re: "" }); ncDraw();
   try {
-    const r = await ai("native", { text: c.src, engine: "best" }), x = { ...(r.items || [])[0], src: c.src, isKo: isKo(c.src) };
-    if (!ncFine(x)) throw new Error("답이 깨져서 왔어요. 다시 눌러 주세요");
-    const v = nativeVerdict(x);
+    const r = await ai("native", { text: c.src, engine: "best" }), x = (r.items || [])[0], v = nativeVerdict({ ...x, src: c.src, isKo: isKo(c.src) });
+    if (!v) throw new Error("답이 깨져서 왔어요. 다시 눌러 주세요");
     if (similarity(v.en, c.en) === 100 && (v.v === "fix") === (c.v === "fix")) c.re = "✓ 다시 확인해도 같은 답이에요";
     else {
       if (c.added && rvUndo(c.en)) toggleReview(c.o);
       if (c.er) S.errors = S.errors.filter((e) => !c.er.includes(e.id));
       lsDel(aiCacheKey("native", { text: c.sent })); aiCachePut(aiCacheKey("native", { text: c.src }), { items: [{ ...x, n: 1 }] });
-      const n = ncTake(x, true), i = NC.list.indexOf(c); n.sent = c.src; n.re = "다시 확인해서 답을 바꿨어요. 복습도 새 문장으로 바꿨어요"; if (i >= 0) NC.list[i] = n;
+      const n = ncTake(v, true), i = NC.list.indexOf(c); n.sent = c.src; n.re = "다시 확인해서 답을 바꿨어요. 복습도 새 문장으로 바꿨어요"; if (i >= 0) NC.list[i] = n;
       save();
     }
   } catch (e) { c.re = "⚠️ " + e.message; }

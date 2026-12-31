@@ -324,7 +324,7 @@ async function callGemini(env, prompt, task, opt = {}) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: opt.sys || SYS }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: task === "gloss" || task === "ko_fix" || task === "native" ? 0.2 : 0.7, responseMimeType: "application/json", ...(noThink ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
+            generationConfig: { temperature: task === "gloss" || task === "ko_fix" || task === "native" ? 0.2 : 0.7, responseMimeType: "application/json", ...(typeof opt.think === "string" ? { thinkingConfig: { thinkingLevel: opt.think } } : noThink ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: fast ? 1800 : opt.think ? 8000 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값. 생각한 분량도 길이 제한에 들어가서 생각할 때는 넉넉히
           }),
         });
       } catch { lastErr = "시간 초과"; mark(model, lastErr); break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
@@ -529,7 +529,7 @@ async function askNative(env, body, engine) {
   const cf = (model) => () => callCF(env, prompt, "native", [model], { sys: NATIVE_SYS, noThink: true, temp: 0.2, maxTokens: 4000, timeout: 35000 }).then(done(model.split("/").pop()));
   // "다시 확인"은 첫 답과 다른 모델이 생각하고 답하게 해서 두 번째 의견이 되게 함
   return relay(engine === "best"
-    ? [[gem("gemini-flash-latest", true), 12000], [gem("gemini-3-flash-preview", true), 8000], [cf("@cf/openai/gpt-oss-120b"), 0]]
+    ? [[gem("gemini-flash-latest", true), 12000], [gem("gemini-3-flash-preview", "LOW"), 8000], [cf("@cf/openai/gpt-oss-120b"), 0]]
     : [[gem("gemini-3-flash-preview"), 7000], [cf("@cf/google/gemma-4-26b-a4b-it"), 20000], [cf("@cf/openai/gpt-oss-120b"), 0]]);
 }
 

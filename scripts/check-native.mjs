@@ -9,7 +9,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i
 
 // ── 화면(app.js) ──
 const code = [line(app, /^const norm = .*$/m), line(app, /^const ONES = .*$/m), line(app, /^const TENS = .*$/m), block(app, "function numWords("), cut(app, "const CONTR = [", "function editOk("),
-  block(app, "function similarity("), line(app, /^const isKo = .*$/m), line(app, /^const SAY_ABBR = .*$/m), block(app, "function splitSay("), block(app, "function nativeVerdict(")].join("\n");
+  block(app, "function similarity("), line(app, /^const isKo = .*$/m), line(app, /^const SAY_ABBR = .*$/m), line(app, /^const ncFine = .*$/m), line(app, /^const looksBroken = .*$/m), block(app, "function splitSay("), block(app, "function nativeVerdict(")].join("\n");
 const { splitSay, nativeVerdict, isKo } = new Function(code + "\nreturn { splitSay, nativeVerdict, isKo };")();
 
 const SPLIT = [
@@ -36,7 +36,7 @@ const sayRows = new Function(cut(wk, "const sayRows", "const TASKS") + "\nreturn
 for (const t of ["내일 meeting 좀 미룰 수 있을까요?", "I like 김치 very much.", "김치 stew", "ok ㅇㅋ", "BBQ 해요", "Hello", "카톡 me", "나 is", ...SPLIT.map(([t]) => t)])
   for (const r of splitSay(t)) { const [w] = sayRows(r); assert.equal(isKo(r), w.ko, r); assert.equal(sayRows(r).length, 1, r); }
 
-const V = (src, x) => nativeVerdict({ src, isKo: false, errors: [], ...x });
+const V = (src, x) => nativeVerdict({ src, isKo: false, ko: "뜻이에요.", errors: [], ...x });
 const same = (src, en = src, errors = []) => V(src, { en, fixed: en, errors });
 assert.equal(same("I went home.").v, "same");
 assert.equal(same("i went home", "I went home.").v, "same", "대문자·마침표만 다름");
@@ -57,7 +57,13 @@ r = V("The cat sat.", { fixed: "The cat sat.", en: "The cat sat.", errors: [{ wr
 r = V("We discussed about it.", { fixed: "We discussed about it.", en: "We discussed about it.", errors: [{ wrong: "about", right: "" }] }); assert.equal(r.en, "We discussed it.", "빼야 할 말");
 assert.equal(V("Its raining.", { fixed: "It's raining.", en: "It's raining.", errors: [{ wrong: "Its", right: "It's" }] }).v, "fix", "its 와 it's 는 다른 말");
 assert.equal(V("He likes it.", { fixed: "He liked it.", en: "He liked it.", errors: [{ wrong: "likes", right: "liked", type: "시제" }] }).v, "fix", "시제가 다르면 틀린 것");
-r = nativeVerdict({ src: "집에 갔어요", isKo: true, en: "I went home.", fixed: "x", errors: [{ wrong: "a", right: "b" }] }); assert.deepEqual([r.v, r.errors.length, r.fixed], ["ko", 0, ""]);
+// 고칠 말이 줄여져 있으면("...") 문장에 끼워 넣지 않음
+const gap = [{ wrong: "I very enjoyed", right: "I enjoyed... very much", type: "어순" }], bad = "I very enjoyed the concert.";
+assert.equal(V(bad, { fixed: bad, en: bad, errors: gap }), null, "고친 문장이 없으면 깨진 답");
+r = V(bad, { fixed: bad, en: "I really enjoyed the concert.", errors: gap }); assert.deepEqual([r.v, r.en, r.fixed], ["fix", "I really enjoyed the concert.", "I really enjoyed the concert."]);
+r = V(bad, { fixed: "I enjoyed the concert very much.", en: "I really enjoyed the concert.", errors: gap }); assert.deepEqual([r.v, r.fixed], ["fix", "I enjoyed the concert very much."]);
+for (const x of [undefined, {}, { en: "Hi there." }, { en: "안녕", ko: "안녕" }]) assert.equal(nativeVerdict({ ...x, src: "Hi.", isKo: false }), null);
+r = nativeVerdict({ src: "집에 갔어요", isKo: true, ko: "집에 갔어요.", en: "I went home.", fixed: "x", errors: [{ wrong: "a", right: "b" }] }); assert.deepEqual([r.v, r.errors.length, r.fixed], ["ko", 0, ""]);
 
 // ── 서버(worker/index.js) ──
 const { relay, fixNative } = new Function([cut(wk, "const HAN = ", "const VALID"), cut(wk, "function relay(", "async function askNative")].join("\n") + "\nreturn { relay, fixNative };")();

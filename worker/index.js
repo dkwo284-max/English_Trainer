@@ -183,23 +183,24 @@ JSON: {"title":"short Korean title","setting":"one-line Korean description","pla
 Give how a native speaker would naturally SAY it in conversation.
 JSON: {"best":"most natural spoken version","casual":"more casual/Kiwi version","polite":"more polite version","ko":"Korean meaning","notes":["short Korean notes on key choices (max 3)"],"key":"most useful phrase from best","keyKo":"its Korean meaning"}`,
 
-  native: ({ text }) => { const rows = sayRows(text); return `A Korean adult learner living in Auckland typed the numbered sentence(s) below and wants to know how a native speaker would say each one. Your answer is saved as a flashcard and learned by heart, so it must be right.
+  // 문장 체크(askNative 전용). "read"로 뜻을 먼저 적게 해야 '내일 회의를 미루다'를 '내일로 미루다'로 읽는 일이 줄어듦
+  native: ({ text }) => { const rows = sayRows(text); return `A Korean adult learner typed the numbered sentence(s) below and wants to know how a native speaker would say each one. Your answer is saved as a flashcard and learned by heart, so it must be right.
 ${rows.map((r, i) => `${i + 1}. [${r.ko ? "Korean" : "English"}] ${r.t}`).join("\n")}
 
 Write these fields for every sentence, in this order.
 - "read": in plain literal English, exactly what the learner means: who does what to whom, when, how sure, how polite. Attach each time word to the right thing ("다음 주 약속을 당길 수 있을까요?" = can the appointment that is next week be moved to an earlier time).
 - "fixed":
-  [English] the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other. Everyday spoken grammar that natives use is not a mistake.
+  [English] the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Look out for slips that Korean speakers often miss: "I've been there last year", "died for two years", "too" used for "so/very", "a promise" for plans, "reservation" for a doctor's appointment, "until" for "by", "boring" for "bored", "if you didn't" about the past, "discuss about", "most of people". Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other. Everyday spoken grammar that natives use is not a mistake.
   [Korean] a plain, correct everyday English sentence that says "read" and nothing else. If a set Korean phrase has no English equivalent (수고하세요, 잘 부탁드려요), what a native says at that moment.
-- "errors": [English] one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"이유 한 문장, …요 로 끝냄","type":"관사|시제|전치사|어순|어휘 선택|수 일치|구어체 표현|기타 중 하나"}. [] if you changed nothing. [Korean] always [].
-- "score": 1-10, how natural "fixed" sounds when said out loud (10 = exactly what a native would say, 8 = a native could say it, 5 = correct but nobody puts it that way).
+- "errors": [English] one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"이유 한 문장, 해요체","type":"관사|시제|전치사|어순|어휘 선택|수 일치|구어체 표현|기타 중 하나"}. [] if you changed nothing. [Korean] always [].
+- "score": 1-10, how natural "fixed" sounds when said out loud (10 = exactly what a native would say, 8 = a native could say it, 5 = correct but nobody puts it that way). Be honest: a sentence translated word for word is 6 or less.
 - "en": what a native speaker would say out loud. If the score is 8 or more, "en" MUST be identical to "fixed". Otherwise reword it, as little as needed, into easy everyday words with the same politeness. It must still say exactly "read": never add a detail, a name or a reason, never drop one, never move a time word to another part. No slang and no Kiwi-only word unless the learner used it.
   The right distance from Korean: "창가 자리로 바꿔도 될까요?" = "Could I switch to a window seat?"; "아까 메일 보냈던 사람인데요" = "Hi, I emailed you earlier."; "손톱 좀 짧게 깎아 주세요" = "Could you cut my nails a bit shorter, please?"
-- "ko": what "en" means, as one complete, natural Korean sentence that ends politely in …요 (…어요, …예요, …까요?, …주세요). Never 반말 (…어, …다) even if the learner used it. If the learner wrote Korean, stay close to their wording but correct any mistake.
-- "why": 1-2 short Korean sentences ending in …요 about the wording worth remembering in "en" (why a native says it this way, or when to use it). Explain the English only: no praise and no remarks about how Korean works.
+- "ko": what "en" means, as one complete, natural Korean sentence in 해요체 (e.g. 갔어요, 있을까요?, 해 주세요), never 반말, even if the learner used it. If the learner wrote Korean, stay close to their wording but correct any mistake.
+- "why": 1-2 short Korean sentences in 해요체 about the wording worth remembering in "en" (why a native says it this way, or when to use it). Keep English words in English letters. Explain the English only: no praise and no remarks about how Korean works.
 - "alts": up to 2 other sentences a native would really say for "read", grammatical, with exactly the same meaning and tense but clearly different in tone. [] if there is no good one. "when": a very short Korean label, e.g. 친한 사이, 정중하게, 뉴질랜드식.
 - "key": the most useful phrase of "en", 2-5 words copied exactly from it. "keyKo": its short Korean meaning.
-Return one JSON object: {"items":[{"n":1,"read":"...","fixed":"...","errors":[{"wrong":"...","right":"...","note":"...요","type":"..."}],"score":9,"en":"...","ko":"...요","why":"...요","alts":[{"en":"...","ko":"...요","when":"..."}],"key":"...","keyKo":"..."}]} — exactly ${rows.length} item${rows.length > 1 ? "s" : ""}, "n" is the sentence number.`; },
+Return one JSON object: {"items":[{"n":1,"read":"...","fixed":"...","errors":[{"wrong":"...","right":"...","note":"...","type":"..."}],"score":9,"en":"...","ko":"...","why":"...","alts":[{"en":"...","ko":"...","when":"..."}],"key":"...","keyKo":"..."}]} — exactly ${rows.length} item${rows.length > 1 ? "s" : ""}, "n" is the sentence number.`; },
 
   correct: ({ ko, answer, mine, context, target, strict }) => `Korean prompt: "${ko}"
 ${strict ? "STRICT CHECK: the learner claims this typed sentence is also correct although it differs from the reference. Judge it exactly as typed: any misspelling, wrong word, wrong preposition or ungrammatical phrase, a different meaning, or avoiding the grammar structure being practised means ok=false and score below 80.\n" : ""}${target ? "The learner is practising: " + target + ". The \"natural\" version MUST keep this same structure/tense (do not rephrase into a different sentence pattern or tense).\n" : ""}${context ? "Dialogue so far:\n" + context + "\n" : ""}${answer ? 'Reference answer: "' + answer + '"\n' : ""}Learner's English: "${mine}"
@@ -308,37 +309,38 @@ JSON: {"items":[{"en":"...","ko":"...","note":"Korean: which meaning/structure i
 const LIST_TASKS = new Set(["native", "review_add", "ko_fix", "drill", "weak_drill"]);
 const shape = (task, out) => (Array.isArray(out) && LIST_TASKS.has(task) ? { items: out } : out);
 
-async function callGemini(env, prompt, task, models) {
+/** opt(문장 체크만 씀): models 부를 모델, think 생각하고 답하기, timeout, sys 시스템 문장 */
+async function callGemini(env, prompt, task, opt = {}) {
   let lastErr = "";
   const trace = [], t0 = Date.now(), mark = (model, why) => trace.push(`${model.replace("gemini-", "")} ${why} ${Math.round((Date.now() - t0) / 1000)}s`);   // 다듬기: 어느 모델에서 막혔는지
   const fast = FAST_TASKS.has(task) && task !== "best";
   // 한국어 다듬기는 Flash-Lite 먼저: Flash 는 자주 과부하(503), Hydrogen 은 30초를 넘겨 끊김(2026-12-28 확인)
-  const order = models || (task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : fast ? FAST : SLOW);
+  const order = opt.models || (task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : fast ? FAST : SLOW);
   for (const model of order) {
-    let noThink = !model.startsWith("gemini-4") && !model.includes("lite") && task !== "native_best";   // 생각 끄기(Flash-Lite 는 이 설정을 400 으로 거절). 거절하면 설정 없이 한 번 더
+    let noThink = !opt.think && !model.startsWith("gemini-4") && !model.includes("lite");   // 생각 끄기(Flash-Lite 는 이 설정을 400 으로 거절). 거절하면 설정 없이 한 번 더
     for (let attempt = 0; attempt < 2; attempt++) {
       let r;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST",
-          signal: AbortSignal.timeout(fast ? 12000 : task === "native" ? 20000 : 30000),
+          signal: AbortSignal.timeout(opt.timeout || (fast ? 12000 : 30000)),
           headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYS }] },
+            systemInstruction: { parts: [{ text: opt.sys || SYS }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: task === "gloss" || task === "ko_fix" || task.startsWith("native") ? 0.2 : 0.7, responseMimeType: "application/json", ...(noThink ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
+            generationConfig: { temperature: task === "gloss" || task === "ko_fix" || task === "native" ? 0.2 : 0.7, responseMimeType: "application/json", ...(noThink ? { thinkingConfig: { thinkingBudget: 0 } } : {}), maxOutputTokens: fast ? 1800 : 4000 },   // Gemini 4 는 thinkingBudget 대신 자체 기본값
           }),
         });
       } catch { lastErr = "시간 초과"; mark(model, lastErr); break; }   // 느린 모델은 기다리지 않고 바로 다음 모델로
       if (r.ok) {
         const d = await r.json();
         const text = d?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-        try { const out = shape(task, JSON.parse(text.replace(/^```json\s*|\s*```$/g, ""))); mark(model, "ok"); if ((task === "ko_fix" || task.startsWith("native")) && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
+        try { const out = shape(task, JSON.parse(text.replace(/^```json\s*|\s*```$/g, ""))); mark(model, "ok"); if (task === "ko_fix" && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
         catch { lastErr = "AI 응답 형식 오류"; mark(model, lastErr); continue; }
       }
-      lastErr = `Gemini ${r.status}`; if (task === "native" && r.status === 429) { lastErr += " " + JSON.stringify(((await r.clone().json().catch(() => null))?.error?.details || []).flatMap((d) => d.violations || d.retryDelay || [])).slice(0, 400); }
-      mark(model, lastErr + (task === "ko_fix" && r.status === 400 ? ` (${String((await r.json().catch(() => null))?.error?.message || "").slice(0, 120)})` : ""));
+      lastErr = `Gemini ${r.status}`; mark(model, lastErr + (task === "ko_fix" && r.status === 400 ? ` (${String((await r.json().catch(() => null))?.error?.message || "").slice(0, 120)})` : ""));
       if (r.status === 400 && noThink) { noThink = false; continue; }
+      if (r.status === 429 && opt.models) break;   // 하루 한도면 다시 불러도 같으니 바로 다음 모델로
       if (r.status === 429 || r.status >= 500) { await new Promise((res) => setTimeout(res, 500)); continue; }
       break;
     }
@@ -385,7 +387,6 @@ const VALID = {
   word: (r) => r && typeof r.ko === "string" && r.ko,
   gloss: (r) => r && typeof r.ko === "string" && /[가-힣]/.test(r.ko) && r.ko.length < 80,
   naturalize: (r) => r && typeof r.best === "string" && r.best,
-  native: (r) => r && Array.isArray(r.items) && r.items.length && r.items.every((i) => i && /[A-Za-z]/.test(i.en) && !/[가-힣]/.test(i.en) && /[가-힣]/.test(i.ko)),
   correct: (r) => r && typeof r.score === "number",
   roleplay: (r) => r && typeof r.reply === "string" && r.reply.trim(),
   rp_check: (r) => r && typeof r.grammar === "boolean" && typeof r.better === "string" && r.better.trim() && Array.isArray(r.errors),
@@ -404,13 +405,15 @@ async function callCF(env, prompt, task, models = CF_MODELS, opt = {}) {
   for (const model of models) {
     try {
       const out = await Promise.race([
-        env.AI.run(model, {
-          messages: [{ role: "system", content: SYS }, { role: "user", content: prompt + "\nReturn ONLY the JSON object." }],
-          max_tokens: opt.maxTokens || 1600, temperature: 0.5,
-        }),
+        env.AI.run(model, model.includes("gpt-oss")
+          ? { instructions: opt.sys || SYS, input: prompt + "\nReturn ONLY the JSON object.", reasoning: { effort: "low" } }
+          : {
+            messages: [{ role: "system", content: opt.sys || SYS }, { role: "user", content: prompt + "\nReturn ONLY the JSON object." }],
+            max_tokens: opt.maxTokens || 1600, temperature: opt.temp ?? 0.5, ...(opt.noThink ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+          }),
         new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), opt.timeout || 10000)),
       ]);
-      const text = typeof out === "string" ? out : out?.response ?? out?.choices?.[0]?.message?.content ?? "";
+      const text = typeof out === "string" ? out : out?.response ?? out?.choices?.[0]?.message?.content ?? (out?.output || []).filter((x) => x.type === "message").flatMap((x) => x.content || []).map((x) => x.text || "").join("");
       const res = shape(task, typeof text === "object" ? text : parseJsonLoose(text));
       if (hasBad(res)) { lastErr = new Error("깨진 출력"); continue; }   // 다른 모델로 다시 시도
       if (hasHan(res)) { hanRes = res; lastErr = new Error("한자 혼입"); continue; }   // 다른 모델로 다시 시도
@@ -431,28 +434,6 @@ async function callAI(env, prompt, task, engine) {
 async function callAI0(env, prompt, task, engine) {
   const t0 = Date.now();
   const tag = (via) => (r) => { if (r && typeof r === "object") { r._via = via; r._ms = Date.now() - t0; } return r; };
-  if (task === "native") {   // 문장 체크: 복습 카드로 남는 답이라 Gemini Flash 로만(Llama 는 틀린 문장을 맞다고 하고, Flash-Lite 는 뜻을 잘못 읽는 일이 있음). 가끔 오래 멈춰서 6초 안에 안 오면 같은 요청을 하나 더 보내 먼저 온 답을 씀
-    if (!env.GEMINI_API_KEY) throw new Error("Gemini 키 없음");
-    const ask = (t, models) => callGemini(env, prompt, t, models).then((r) => { if (!VALID.native(r) || hasBad(r)) throw new Error("내용 부족·깨짐" + (engine === "lite" ? " " + JSON.stringify(r).slice(0, 700) : "")); return tag("gemini")(r); });
-    if (engine === "g:list") {   // (임시) 쓸 수 있는 모델 이름만
-      const g = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": env.GEMINI_API_KEY } }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
-      let c = []; try { c = (await env.AI.models({ task: "Text Generation", per_page: 100, hide_experimental: false })).map((m) => m.name); } catch (e) { c = [String(e)]; }
-      return { gemini: (g.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m) => `${m.name.replace("models/", "")}|${m.displayName}|think:${m.thinking ? 1 : 0}`), cf: c, err: g.error ? String(g.error.message || g.error).slice(0, 200) : "" };
-    }
-    if (engine === "lite") return await ask("native", ["gemini-flash-lite-latest"]);
-    if (engine.startsWith("g:")) return await ask("native", [engine.slice(2)]);
-    if (engine.startsWith("cf:")) {
-      const [m, o] = engine.slice(3).split("|"), oss = m.includes("gpt-oss");
-      const out = await env.AI.run(m, oss ? { instructions: SYS, input: prompt, reasoning: { effort: "low" } } : { messages: [{ role: "system", content: SYS }, { role: "user", content: prompt }], max_tokens: 4000, temperature: 0.2, ...(o ? JSON.parse(o) : {}) });
-      const text = typeof out === "string" ? out : out?.output?.filter((x) => x.type === "message").flatMap((x) => x.content || []).map((x) => x.text || "").join("") || out?.response || out?.choices?.[0]?.message?.content || JSON.stringify(out).slice(0, 500);
-      let r; try { r = shape(task, typeof text === "object" ? text : parseJsonLoose(text)); } catch { throw new Error("형식 " + String(text).slice(0, 400)); }
-      return tag(m)(r);
-    }
-    const first = ask(engine === "best" ? "native_best" : "native", ["gemini-flash-latest"]);
-    let timer; const slow = new Promise((res) => { timer = setTimeout(res, engine === "best" ? 15000 : 6000); });
-    const second = Promise.race([slow, first.then(() => new Promise(() => {}), () => {})]).then(() => ask("native", ["gemini-flash-latest"])).then((r) => { r._second = true; return r; });
-    try { return await Promise.any([first, second]); } catch (e) { throw new Error((e.errors || [e]).map((x) => x.message).join(" / ") || "AI 실패"); } finally { clearTimeout(timer); }
-  }
   if (engine === "best") {   // 정밀 풀이: 큰 모델 우선 (Gemini Flash → Llama 70B), 느려도 되는 두 번째 요청용
     const runs = [];
     if (env.GEMINI_API_KEY) runs.push(callGemini(env, prompt, "best").then((r) => { if ((VALID[task] && !VALID[task](r)) || hasBad(r)) throw new Error("내용 부족·깨짐"); return tag("gemini-best")(r); }));
@@ -501,6 +482,62 @@ async function callAI0(env, prompt, task, engine) {
   catch (e) { throw new Error((e.errors || []).map((x) => x.message).join(" / ") || "AI 실패"); }
 }
 
+// ── 문장 체크 ─────────────────────────────────────────────────
+// 복습 카드로 남아 외우는 답이라 정확한 모델만 씀. 2026-12-31 에 어려운 문장 50여 개로 비교한 결과:
+//  · Flash-Lite 는 "내일 회의를 미루다"를 "내일로 미루다"로 읽고 payed 같은 철자도 냄, Llama 70B 는 "I've been to … last year"를 맞다고 함 → 둘 다 쓰지 않음
+//  · Gemini 3 Flash 는 정확하고 6초 안팎(무료 한도는 모델마다 따로), Workers AI 의 Gemma 4(생각 끄기)는 정확하지만 5~20초 → 예비
+const NATIVE_SYS = `You are a native English speaker who teaches Korean adults and reads Korean perfectly. The learner memorises your sentences, so accuracy comes first.
+Write natural, spoken, everyday English that any native speaker (NZ, US, UK, AU) understands at once.
+Write Korean only in Hangul, English letters and digits, never Chinese characters or Japanese. Output strict JSON only, no markdown.`;
+
+/** 앞 모델이 실패하거나 정한 시간 안에 답이 없으면 다음 모델도 부르고, 먼저 온 맞는 답을 씀. runs = [부르는 함수, 다음까지 기다릴 ms][] */
+function relay(runs) {
+  return new Promise((resolve, reject) => {
+    let i = 0, left = runs.length, over = false, timer; const errs = [];
+    const next = () => {
+      clearTimeout(timer);
+      if (over || i >= runs.length) return;
+      const [run, wait] = runs[i++];
+      run().then((r) => { over = true; clearTimeout(timer); resolve(r); }, (e) => { errs.push(e.message); if (--left) next(); else reject(new Error(errs.join(" / "))); });
+      if (i < runs.length) timer = setTimeout(next, wait);
+    };
+    next();
+  });
+}
+
+/** 모델마다 조금씩 다른 답을 같은 모양으로 맞춤. 한 문장이라도 빠지거나 깨졌으면 null(다음 모델로 넘김) */
+function fixNative(r, rows) {
+  const got = Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : r?.en ? [r] : [];
+  const str = (v, n = 400) => (typeof v === "string" && !badStr(v) ? stripHan(v).replace(/\s+/g, " ").trim().slice(0, n) : "");
+  const eng = (v) => { const t = str(v); return /[A-Za-z]/.test(t) && !/[가-힣]/.test(t) ? t : ""; };
+  const kor = (v) => { const t = str(v).replace(/요요(?=[.?!~]*$)/, "요"); return /[가-힣]/.test(t) ? t : ""; };
+  const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, "") === b.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const items = rows.map((row, i) => {
+    const x = got.find((g) => Number(g?.n) === i + 1) || (got.length === rows.length ? got[i] : null);
+    const fixed = eng(x?.fixed), en = eng(x?.en) || fixed, ko = kor(x?.ko);
+    if (!en || !ko) return null;
+    const key = eng(x.key), has = key && en.toLowerCase().includes(key.toLowerCase());
+    return {
+      n: i + 1, src: row.t, isKo: row.ko, en, ko, why: kor(x.why), key: has ? key : "", keyKo: has ? str(x.keyKo, 80) : "",
+      fixed: row.ko ? "" : fixed || en, score: Math.max(0, Math.min(10, Number(x.score) || 0)),
+      errors: row.ko ? [] : (Array.isArray(x.errors) ? x.errors : []).map((e) => ({ wrong: str(e?.wrong, 200), right: str(e?.right, 200), note: kor(e?.note), type: str(e?.type, 20) })).filter((e) => (e.wrong || e.right) && e.wrong !== e.right).slice(0, 8),
+      alts: (Array.isArray(x.alts) ? x.alts : []).map((a) => ({ en: eng(a?.en), ko: kor(a?.ko), when: str(a?.when, 24) })).filter((a, k, all) => a.en && a.ko && !same(a.en, en) && all.findIndex((b) => same(b.en, a.en)) === k).slice(0, 2),
+    };
+  });
+  return items.length && items.every(Boolean) ? items : null;
+}
+
+async function askNative(env, body, engine) {
+  const rows = sayRows(body.text), prompt = TASKS.native(body), t0 = Date.now();
+  const done = (via) => (r) => { const items = fixNative(r, rows); if (!items) throw new Error("내용 부족·깨짐"); return { items, _via: via, _ms: Date.now() - t0 }; };
+  const gem = (model, think) => () => (env.GEMINI_API_KEY ? callGemini(env, prompt, "native", { models: [model], sys: NATIVE_SYS, think, timeout: think ? 30000 : 20000 }) : Promise.reject(new Error("Gemini 키 없음"))).then(done(model));
+  const cf = (model) => () => callCF(env, prompt, "native", [model], { sys: NATIVE_SYS, noThink: true, temp: 0.2, maxTokens: 4000, timeout: 35000 }).then(done(model.split("/").pop()));
+  // "다시 확인"은 첫 답과 다른 모델이 생각하고 답하게 해서 두 번째 의견이 되게 함
+  return relay(engine === "best"
+    ? [[gem("gemini-flash-latest", true), 12000], [gem("gemini-3-flash-preview", true), 8000], [cf("@cf/openai/gpt-oss-120b"), 0]]
+    : [[gem("gemini-3-flash-preview"), 7000], [cf("@cf/google/gemma-4-26b-a4b-it"), 20000], [cf("@cf/openai/gpt-oss-120b"), 0]]);
+}
+
 async function bump(env, key, limit) {
   const n = parseInt((await env.STORE.get(key)) || "0", 10);
   if (n >= limit) return false;
@@ -531,7 +568,7 @@ async function handleAI(request, env) {
   }
 
   // 단어 풀이는 모든 사용자가 공유하는 캐시(개인정보 없음). 정밀 풀이(best)가 있으면 그걸 우선, 같은 단어는 즉시 응답하고 AI 한도도 쓰지 않음
-  const engine = body.engine === "best" ? "best" : body.engine === "lite" || /^(g|cf):/.test(body.engine || "") ? body.engine : "fast";
+  const engine = body.engine === "best" ? "best" : "fast";
   const wbase = body.task === "word" ? String(body.word || "").toLowerCase().trim().slice(0, 60) : "";
   // 문장 속 뜻(gloss)은 앱에 들어 있는 문장(pub)일 때만 문장의 해시로 저장. 사용자가 말하거나 쓴 문장은 저장하지 않음
   const gkey = body.task === "gloss" && body.pub === true ? "gl2:" + (await sha(`${String(body.word || "").toLowerCase().trim()}|${body.sent || ""}`)) : "";
@@ -548,7 +585,7 @@ async function handleAI(request, env) {
     if (!(await bump(env, `ai:${day}:${ck}`, AI_PER_CODE_PER_DAY))) return json({ error: `오늘 AI 사용 한도(${AI_PER_CODE_PER_DAY}회)를 다 썼습니다` }, 429);
   }
   try {
-    let result = await callAI(env, make(body), body.task, engine);
+    let result = body.task === "native" ? await askNative(env, body, engine) : await callAI(env, make(body), body.task, engine);
     if (body.task === "drill" && body.kind === "form") {
       const n = parseInt(String(body.item).match(/\d/)?.[0] || "0", 10);
       let good = (result.items || []).filter((it) => formOk(it, n));

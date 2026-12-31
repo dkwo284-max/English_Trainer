@@ -340,7 +340,8 @@ async function callGemini(env, prompt, task, models) {
         try { const out = shape(task, JSON.parse(text.replace(/^```json\s*|\s*```$/g, ""))); mark(model, "ok"); if ((task === "ko_fix" || task.startsWith("native")) && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
         catch { lastErr = "AI 응답 형식 오류"; mark(model, lastErr); continue; }
       }
-      lastErr = `Gemini ${r.status}`; mark(model, lastErr + (task === "ko_fix" && r.status === 400 ? ` (${String((await r.json().catch(() => null))?.error?.message || "").slice(0, 120)})` : ""));
+      lastErr = `Gemini ${r.status}`; if (task === "native" && r.status === 429) { lastErr += " " + JSON.stringify(((await r.clone().json().catch(() => null))?.error?.details || []).flatMap((d) => d.violations || d.retryDelay || [])).slice(0, 400); }
+      mark(model, lastErr + (task === "ko_fix" && r.status === 400 ? ` (${String((await r.json().catch(() => null))?.error?.message || "").slice(0, 120)})` : ""));
       if (r.status === 400 && noThink) { noThink = false; continue; }
       if (r.status === 429 || r.status >= 500) { await new Promise((res) => setTimeout(res, 500)); continue; }
       break;
@@ -438,6 +439,14 @@ async function callAI0(env, prompt, task, engine) {
     if (!env.GEMINI_API_KEY) throw new Error("Gemini 키 없음");
     const ask = (t, models) => callGemini(env, prompt, t, models).then((r) => { if (!VALID.native(r) || hasBad(r)) throw new Error("내용 부족·깨짐" + (engine === "lite" ? " " + JSON.stringify(r).slice(0, 700) : "")); return tag("gemini")(r); });
     if (engine === "lite") return await ask("native", ["gemini-flash-lite-latest"]);
+    if (engine.startsWith("g:")) return await ask("native", [engine.slice(2)]);
+    if (engine.startsWith("cf:")) {
+      const m = engine.slice(3), oss = m.includes("gpt-oss");
+      const out = await env.AI.run(m, oss ? { instructions: SYS, input: prompt, reasoning: { effort: "low" } } : { messages: [{ role: "system", content: SYS }, { role: "user", content: prompt }], max_tokens: 3000, temperature: 0.2 });
+      const text = typeof out === "string" ? out : out?.output?.filter((x) => x.type === "message").flatMap((x) => x.content || []).map((x) => x.text || "").join("") || out?.response || out?.choices?.[0]?.message?.content || JSON.stringify(out).slice(0, 500);
+      let r; try { r = shape(task, typeof text === "object" ? text : parseJsonLoose(text)); } catch { throw new Error("형식 " + String(text).slice(0, 400)); }
+      return tag(m)(r);
+    }
     const first = ask(engine === "best" ? "native_best" : "native", ["gemini-flash-latest"]);
     let timer; const slow = new Promise((res) => { timer = setTimeout(res, engine === "best" ? 15000 : 6000); });
     const second = Promise.race([slow, first.then(() => new Promise(() => {}), () => {})]).then(() => ask("native", ["gemini-flash-latest"])).then((r) => { r._second = true; return r; });
@@ -521,7 +530,7 @@ async function handleAI(request, env) {
   }
 
   // 단어 풀이는 모든 사용자가 공유하는 캐시(개인정보 없음). 정밀 풀이(best)가 있으면 그걸 우선, 같은 단어는 즉시 응답하고 AI 한도도 쓰지 않음
-  const engine = body.engine === "best" ? "best" : body.engine === "lite" ? "lite" : "fast";
+  const engine = body.engine === "best" ? "best" : body.engine === "lite" || /^(g|cf):/.test(body.engine || "") ? body.engine : "fast";
   const wbase = body.task === "word" ? String(body.word || "").toLowerCase().trim().slice(0, 60) : "";
   // 문장 속 뜻(gloss)은 앱에 들어 있는 문장(pub)일 때만 문장의 해시로 저장. 사용자가 말하거나 쓴 문장은 저장하지 않음
   const gkey = body.task === "gloss" && body.pub === true ? "gl2:" + (await sha(`${String(body.word || "").toLowerCase().trim()}|${body.sent || ""}`)) : "";

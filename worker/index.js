@@ -186,22 +186,18 @@ JSON: {"best":"most natural spoken version","casual":"more casual/Kiwi version",
   native: ({ text }) => { const rows = sayRows(text); return `A Korean adult learner living in Auckland typed the numbered sentence(s) below and wants to know how a native speaker would say each one. Your answer is saved as a flashcard and learned by heart, so it must be right.
 ${rows.map((r, i) => `${i + 1}. [${r.ko ? "Korean" : "English"}] ${r.t}`).join("\n")}
 
-Work in this order for every sentence, and write the fields in this order.
-"read": first, in plain literal English, exactly what the learner means: who does what to whom, when, how sure or how polite. Attach each time word to the right thing ("다음 주 약속을 당길 수 있을까요?" = can the appointment that is next week be moved to an earlier time). "en" and every sentence in "alts" must say this and nothing more.
-
-For an [English] sentence:
-- "fixed": the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other. Everyday spoken grammar that natives use is not a mistake.
-- "errors": one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"이유 한 문장, …요 로 끝냄","type":"관사|시제|전치사|어순|어휘 선택|수 일치|구어체 표현|기타 중 하나"}. [] if you changed nothing.
-- "score": 1-10, how natural "fixed" sounds in everyday speech (10 = exactly what a native would say, 8 = a native could say it, 5 = correct but nobody puts it that way).
-- "en": what a native speaker would say. If a native could say "fixed" as it is, "en" MUST be identical to "fixed"; put other good wordings in "alts". Reword only when "fixed" sounds translated, stiff or odd, and keep the learner's meaning.
-For a [Korean] sentence (it may be rough, spoken, or mixed with English words):
-- "fixed": "", "errors": [], "score": 10.
-- "en": what a native speaker would really say out loud to mean exactly "read": easy words, contractions, the same politeness. Not a word-for-word translation. For a set Korean phrase with no English equivalent (수고하세요, 잘 부탁드려요), give what a native says at that moment and explain it in "why".
-For every sentence:
-- Keep "en" neutral English that any native speaker understands: no slang and no Kiwi-only word unless the learner used it.
+Write these fields for every sentence, in this order.
+- "read": in plain literal English, exactly what the learner means: who does what to whom, when, how sure, how polite. Attach each time word to the right thing ("다음 주 약속을 당길 수 있을까요?" = can the appointment that is next week be moved to an earlier time).
+- "fixed":
+  [English] the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other. Everyday spoken grammar that natives use is not a mistake.
+  [Korean] a plain, correct everyday English sentence that says "read" and nothing else. If a set Korean phrase has no English equivalent (수고하세요, 잘 부탁드려요), what a native says at that moment.
+- "errors": [English] one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"이유 한 문장, …요 로 끝냄","type":"관사|시제|전치사|어순|어휘 선택|수 일치|구어체 표현|기타 중 하나"}. [] if you changed nothing. [Korean] always [].
+- "score": 1-10, how natural "fixed" sounds when said out loud (10 = exactly what a native would say, 8 = a native could say it, 5 = correct but nobody puts it that way).
+- "en": what a native speaker would say out loud. If the score is 8 or more, "en" MUST be identical to "fixed". Otherwise reword it, as little as needed, into easy everyday words with the same politeness. It must still say exactly "read": never add a detail, a name or a reason, never drop one, never move a time word to another part. No slang and no Kiwi-only word unless the learner used it.
+  The right distance from Korean: "창가 자리로 바꿔도 될까요?" = "Could I switch to a window seat?"; "아까 메일 보냈던 사람인데요" = "Hi, I emailed you earlier."; "손톱 좀 짧게 깎아 주세요" = "Could you cut my nails a bit shorter, please?"
 - "ko": what "en" means, as one complete, natural Korean sentence that ends politely in …요 (…어요, …예요, …까요?, …주세요). Never 반말 (…어, …다) even if the learner used it. If the learner wrote Korean, stay close to their wording but correct any mistake.
 - "why": 1-2 short Korean sentences ending in …요 about the wording worth remembering in "en" (why a native says it this way, or when to use it). Explain the English only: no praise and no remarks about how Korean works.
-- "alts": up to 2 other sentences a native would really say for "read", grammatical, with the same tense and meaning but clearly different in tone. [] if there is no good one. "when": a very short Korean label, e.g. 친한 사이, 정중하게, 뉴질랜드식.
+- "alts": up to 2 other sentences a native would really say for "read", grammatical, with exactly the same meaning and tense but clearly different in tone. [] if there is no good one. "when": a very short Korean label, e.g. 친한 사이, 정중하게, 뉴질랜드식.
 - "key": the most useful phrase of "en", 2-5 words copied exactly from it. "keyKo": its short Korean meaning.
 Return one JSON object: {"items":[{"n":1,"read":"...","fixed":"...","errors":[{"wrong":"...","right":"...","note":"...요","type":"..."}],"score":9,"en":"...","ko":"...요","why":"...요","alts":[{"en":"...","ko":"...요","when":"..."}],"key":"...","keyKo":"..."}]} — exactly ${rows.length} item${rows.length > 1 ? "s" : ""}, "n" is the sentence number.`; },
 

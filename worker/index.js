@@ -305,21 +305,20 @@ JSON: {"items":[{"en":"...","ko":"...","note":"Korean: which meaning/structure i
   },
 };
 
-async function callGemini(env, prompt, task) {
+async function callGemini(env, prompt, task, models) {
   let lastErr = "";
   const trace = [], t0 = Date.now(), mark = (model, why) => trace.push(`${model.replace("gemini-", "")} ${why} ${Math.round((Date.now() - t0) / 1000)}s`);   // 다듬기: 어느 모델에서 막혔는지
   const fast = FAST_TASKS.has(task) && task !== "best";
   // 한국어 다듬기는 Flash-Lite 먼저: Flash 는 자주 과부하(503), Hydrogen 은 30초를 넘겨 끊김(2026-12-28 확인)
-  // 문장 체크는 정확도가 먼저라 Flash 부터. '다시 확인'(native_best)은 Gemini 4 부터
-  const order = task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : task === "native" ? ["gemini-flash-lite-latest"] : task === "native_best" ? ["gemini-4-hydrogen", "gemini-flash-latest"] : fast ? FAST : SLOW;
+  const order = models || (task === "ko_fix" ? ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-4-hydrogen"] : fast ? FAST : SLOW);
   for (const model of order) {
-    let noThink = !model.startsWith("gemini-4") && !model.includes("lite");   // 생각 끄기(Flash-Lite 는 이 설정을 400 으로 거절). 거절하면 설정 없이 한 번 더
+    let noThink = !model.startsWith("gemini-4") && !model.includes("lite") && task !== "native_best";   // 생각 끄기(Flash-Lite 는 이 설정을 400 으로 거절). 거절하면 설정 없이 한 번 더
     for (let attempt = 0; attempt < 2; attempt++) {
       let r;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: "POST",
-          signal: AbortSignal.timeout(fast ? 12000 : task === "native" ? 15000 : 30000),
+          signal: AbortSignal.timeout(fast ? 12000 : task === "native" ? 20000 : 30000),
           headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYS }] },
@@ -428,14 +427,14 @@ async function callAI(env, prompt, task, engine) {
 async function callAI0(env, prompt, task, engine) {
   const t0 = Date.now();
   const tag = (via) => (r) => { if (r && typeof r === "object") { r._via = via; r._ms = Date.now() - t0; } return r; };
-  if (task === "native") {   // 문장 체크: 복습 카드로 남는 답이라 Gemini 를 기다리고, 실패하거나 오래 걸리면 Llama 70B 도 부른다(작은 모델은 맞는 문장까지 고치려 들어서 쓰지 않음)
-    const gem = env.GEMINI_API_KEY
-      ? callGemini(env, prompt, engine === "best" ? "native_best" : "native").then((r) => { if (!VALID.native(r) || hasBad(r)) throw new Error("내용 부족·깨짐"); return tag("gemini")(r); })
-      : Promise.reject(new Error("Gemini 키 없음"));
-    if (!env.AI) return await gem;
-    let timer; const wait = new Promise((res) => { timer = setTimeout(res, engine === "best" ? 25000 : 14000); });
-    const backup = Promise.race([wait, gem.then(() => new Promise(() => {}), () => {})]).then(() => callCF(env, prompt, task, CF_BEST, { maxTokens: 3000, timeout: 25000 }).then(tag("llama70b")));
-    try { return await Promise.any([gem, backup]); } catch (e) { throw new Error((e.errors || [e]).map((x) => x.message).join(" / ") || "AI 실패"); } finally { clearTimeout(timer); }
+  if (task === "native") {   // 문장 체크: 복습 카드로 남는 답이라 Gemini Flash 로만(Llama 는 틀린 문장을 맞다고 하고, Flash-Lite 는 뜻을 잘못 읽는 일이 있음). 가끔 오래 멈춰서 6초 안에 안 오면 같은 요청을 하나 더 보내 먼저 온 답을 씀
+    if (!env.GEMINI_API_KEY) throw new Error("Gemini 키 없음");
+    const ask = (t, models) => callGemini(env, prompt, t, models).then((r) => { if (!VALID.native(r) || hasBad(r)) throw new Error("내용 부족·깨짐" + (engine === "lite" ? " " + JSON.stringify(r).slice(0, 700) : "")); return tag("gemini")(r); });
+    if (engine === "lite") return await ask("native", ["gemini-flash-lite-latest"]);
+    const first = ask(engine === "best" ? "native_best" : "native", ["gemini-flash-latest"]);
+    let timer; const slow = new Promise((res) => { timer = setTimeout(res, engine === "best" ? 15000 : 6000); });
+    const second = Promise.race([slow, first.then(() => new Promise(() => {}), () => {})]).then(() => ask("native", ["gemini-flash-latest"])).then((r) => { r._second = true; return r; });
+    try { return await Promise.any([first, second]); } catch (e) { throw new Error((e.errors || [e]).map((x) => x.message).join(" / ") || "AI 실패"); } finally { clearTimeout(timer); }
   }
   if (engine === "best") {   // 정밀 풀이: 큰 모델 우선 (Gemini Flash → Llama 70B), 느려도 되는 두 번째 요청용
     const runs = [];
@@ -515,7 +514,7 @@ async function handleAI(request, env) {
   }
 
   // 단어 풀이는 모든 사용자가 공유하는 캐시(개인정보 없음). 정밀 풀이(best)가 있으면 그걸 우선, 같은 단어는 즉시 응답하고 AI 한도도 쓰지 않음
-  const engine = body.engine === "best" ? "best" : "fast";
+  const engine = body.engine === "best" ? "best" : body.engine === "lite" ? "lite" : "fast";
   const wbase = body.task === "word" ? String(body.word || "").toLowerCase().trim().slice(0, 60) : "";
   // 문장 속 뜻(gloss)은 앱에 들어 있는 문장(pub)일 때만 문장의 해시로 저장. 사용자가 말하거나 쓴 문장은 저장하지 않음
   const gkey = body.task === "gloss" && body.pub === true ? "gl2:" + (await sha(`${String(body.word || "").toLowerCase().trim()}|${body.sent || ""}`)) : "";

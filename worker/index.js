@@ -186,21 +186,24 @@ JSON: {"best":"most natural spoken version","casual":"more casual/Kiwi version",
   native: ({ text }) => { const rows = sayRows(text); return `A Korean adult learner living in Auckland typed the numbered sentence(s) below and wants to know how a native speaker would say each one. Your answer is saved as a flashcard and learned by heart, so it must be right.
 ${rows.map((r, i) => `${i + 1}. [${r.ko ? "Korean" : "English"}] ${r.t}`).join("\n")}
 
+Work in this order for every sentence, and write the fields in this order.
+"read": first, in plain literal English, exactly what the learner means: who does what to whom, when, how sure or how polite. Attach each time word to the right thing ("다음 주 약속을 당길 수 있을까요?" = can the appointment that is next week be moved to an earlier time). "en" and every sentence in "alts" must say this and nothing more.
+
 For an [English] sentence:
-- "fixed": the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other.
-- "errors": one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"why, one short Korean sentence in 해요체","type":"exactly one of 관사, 시제, 전치사, 어순, 어휘 선택, 수 일치, 구어체 표현, 기타"}. [] if you changed nothing.
+- "fixed": the learner's sentence with ONLY real mistakes corrected (verb tense or form, article, preposition, agreement, word order, missing word, misspelling, a word that does not mean what they intend). Check every clause one by one; do not excuse any real mistake. Keep every other word as the learner wrote it: style, tone and word choices that are already correct must stay. If there is no real mistake, copy the sentence exactly, adding only capital letters and punctuation. A contraction and its full form are equally correct, and so are British, American, Australian and New Zealand spelling, vocabulary and usage: never change one into the other. Everyday spoken grammar that natives use is not a mistake.
+- "errors": one entry for each change you made in "fixed": {"wrong":"the learner's words, copied exactly","right":"the corrected words","note":"이유 한 문장, …요 로 끝냄","type":"관사|시제|전치사|어순|어휘 선택|수 일치|구어체 표현|기타 중 하나"}. [] if you changed nothing.
 - "score": 1-10, how natural "fixed" sounds in everyday speech (10 = exactly what a native would say, 8 = a native could say it, 5 = correct but nobody puts it that way).
 - "en": what a native speaker would say. If a native could say "fixed" as it is, "en" MUST be identical to "fixed"; put other good wordings in "alts". Reword only when "fixed" sounds translated, stiff or odd, and keep the learner's meaning.
 For a [Korean] sentence (it may be rough, spoken, or mixed with English words):
-- "en": what a native speaker would really say out loud to mean exactly this: same meaning, same politeness, nothing added, easy words, contractions. Not a word-for-word translation. Take the tense, subject and number from the Korean. For a set Korean phrase with no English equivalent (수고하세요, 잘 부탁드려요), give what a native says at that moment and explain it in "why".
 - "fixed": "", "errors": [], "score": 10.
+- "en": what a native speaker would really say out loud to mean exactly "read": easy words, contractions, the same politeness. Not a word-for-word translation. For a set Korean phrase with no English equivalent (수고하세요, 잘 부탁드려요), give what a native says at that moment and explain it in "why".
 For every sentence:
 - Keep "en" neutral English that any native speaker understands: no slang and no Kiwi-only word unless the learner used it.
-- "ko": the Korean meaning of "en" as one complete, natural Korean sentence, always polite 해요체 (never 반말). If the learner wrote Korean, stay close to their wording but correct any mistake.
-- "why": 1-2 short Korean sentences in 해요체 about the wording worth remembering in "en" (why a native says it this way, or when to use it). Explain the English only: no praise and no remarks about how Korean works.
-- "alts": up to 2 other sentences a native would really say for the same meaning, clearly different in tone: {"en":"...","ko":"its Korean meaning in the same tone","when":"very short Korean label, e.g. 친한 사이, 정중하게, 뉴질랜드식"}. [] if there is no good one.
+- "ko": what "en" means, as one complete, natural Korean sentence that ends politely in …요 (…어요, …예요, …까요?, …주세요). Never 반말 (…어, …다) even if the learner used it. If the learner wrote Korean, stay close to their wording but correct any mistake.
+- "why": 1-2 short Korean sentences ending in …요 about the wording worth remembering in "en" (why a native says it this way, or when to use it). Explain the English only: no praise and no remarks about how Korean works.
+- "alts": up to 2 other sentences a native would really say for "read", grammatical, with the same tense and meaning but clearly different in tone. [] if there is no good one. "when": a very short Korean label, e.g. 친한 사이, 정중하게, 뉴질랜드식.
 - "key": the most useful phrase of "en", 2-5 words copied exactly from it. "keyKo": its short Korean meaning.
-JSON: {"items":[{"n":1,"fixed":"...","errors":[{"wrong":"...","right":"...","note":"...","type":"..."}],"score":9,"en":"...","ko":"...","why":"...","alts":[{"en":"...","ko":"...","when":"..."}],"key":"...","keyKo":"..."}]} — exactly ${rows.length} item${rows.length > 1 ? "s" : ""}, "n" is the sentence number.`; },
+Return one JSON object: {"items":[{"n":1,"read":"...","fixed":"...","errors":[{"wrong":"...","right":"...","note":"...요","type":"..."}],"score":9,"en":"...","ko":"...요","why":"...요","alts":[{"en":"...","ko":"...요","when":"..."}],"key":"...","keyKo":"..."}]} — exactly ${rows.length} item${rows.length > 1 ? "s" : ""}, "n" is the sentence number.`; },
 
   correct: ({ ko, answer, mine, context, target, strict }) => `Korean prompt: "${ko}"
 ${strict ? "STRICT CHECK: the learner claims this typed sentence is also correct although it differs from the reference. Judge it exactly as typed: any misspelling, wrong word, wrong preposition or ungrammatical phrase, a different meaning, or avoiding the grammar structure being practised means ok=false and score below 80.\n" : ""}${target ? "The learner is practising: " + target + ". The \"natural\" version MUST keep this same structure/tense (do not rephrase into a different sentence pattern or tense).\n" : ""}${context ? "Dialogue so far:\n" + context + "\n" : ""}${answer ? 'Reference answer: "' + answer + '"\n' : ""}Learner's English: "${mine}"
@@ -305,6 +308,10 @@ JSON: {"items":[{"en":"...","ko":"...","note":"Korean: which meaning/structure i
   },
 };
 
+/** 모델이 {"items":[…]} 대신 […] 만 보내는 일이 잦아서(특히 Flash-Lite) 모양을 맞춤 */
+const LIST_TASKS = new Set(["native", "review_add", "ko_fix", "drill", "weak_drill"]);
+const shape = (task, out) => (Array.isArray(out) && LIST_TASKS.has(task) ? { items: out } : out);
+
 async function callGemini(env, prompt, task, models) {
   let lastErr = "";
   const trace = [], t0 = Date.now(), mark = (model, why) => trace.push(`${model.replace("gemini-", "")} ${why} ${Math.round((Date.now() - t0) / 1000)}s`);   // 다듬기: 어느 모델에서 막혔는지
@@ -330,7 +337,7 @@ async function callGemini(env, prompt, task, models) {
       if (r.ok) {
         const d = await r.json();
         const text = d?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-        try { const out = JSON.parse(text.replace(/^```json\s*|\s*```$/g, "")); mark(model, "ok"); if ((task === "ko_fix" || task.startsWith("native")) && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
+        try { const out = shape(task, JSON.parse(text.replace(/^```json\s*|\s*```$/g, ""))); mark(model, "ok"); if ((task === "ko_fix" || task.startsWith("native")) && out && !Array.isArray(out)) out._trace = trace.join(", "); return out; }
         catch { lastErr = "AI 응답 형식 오류"; mark(model, lastErr); continue; }
       }
       lastErr = `Gemini ${r.status}`; mark(model, lastErr + (task === "ko_fix" && r.status === 400 ? ` (${String((await r.json().catch(() => null))?.error?.message || "").slice(0, 120)})` : ""));
@@ -407,7 +414,7 @@ async function callCF(env, prompt, task, models = CF_MODELS, opt = {}) {
         new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), opt.timeout || 10000)),
       ]);
       const text = typeof out === "string" ? out : out?.response ?? out?.choices?.[0]?.message?.content ?? "";
-      const res = typeof text === "object" ? text : parseJsonLoose(text);
+      const res = shape(task, typeof text === "object" ? text : parseJsonLoose(text));
       if (hasBad(res)) { lastErr = new Error("깨진 출력"); continue; }   // 다른 모델로 다시 시도
       if (hasHan(res)) { hanRes = res; lastErr = new Error("한자 혼입"); continue; }   // 다른 모델로 다시 시도
       if (!VALID[task] || VALID[task](res)) return res;

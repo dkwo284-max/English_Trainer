@@ -501,6 +501,12 @@ async function ai(task, payload, opt = {}) {
   throw lastErr;
 }
 
+// "다른 표현이지만 맞게 썼어요": 타이핑한 문장은 AI 가 고칠 데 없이 맞다고 할 때만 통과 (철자·전치사까지 그대로 봄)
+async function aiAccept(ko, answer, mine, target = "") {
+  const r = await ai("correct", { ko, answer, mine, target, strict: true }), fix = r.corrected || mine;
+  return { ok: !!r.ok && similarity(fix, mine) >= 100, fix, why: r.why && !looksBroken(r.why) ? r.why : "" };
+}
+
 // ── 공통 렌더 조각 ──────────────────────────────────────
 const WORD_RE = /[A-Za-zĀ-ūā-ū][A-Za-zĀ-ūā-ū'’-]*/g;
 function wrapWords(raw) {
@@ -2272,8 +2278,17 @@ function curSession(queueIn, title, endNote) {
       const o = $("#curOut"); const r = await answer(q.en, o, "curIn"); if (!r) return;
       tries++;
       if (r.ok) { o.innerHTML = `<span class="tag good">${r.score}%</span>${hearHtml(r)}`; reveal(true); return; }
-      o.innerHTML = `<span class="tag bad">${r.score}%</span> ${tries < 2 ? (typing ? "고쳐서 한 번 더 확인해 보세요." : "한 번 더 말해 보세요.") : ""}${hearHtml(r)}<div class="row" style="gap:6px;margin-top:4px"><button class="lnk small" id="curSttOk">${typing ? "다른 표현이지만 맞게 썼어요 ✓" : "제대로 말했는데 잘못 들었어요 ✓"}</button></div>`;
-      $("#curSttOk").onclick = () => {   // 음성 인식이 잘못 들은 경우: 방금 결과를 되돌리고 통과로
+      o.innerHTML = `<span class="tag bad">${r.score}%</span> ${tries < 2 ? (typing ? "고쳐서 한 번 더 확인해 보세요." : "한 번 더 말해 보세요.") : ""}${hearHtml(r)}<div class="row" style="gap:6px;margin-top:4px"><button class="lnk small" id="curSttOk">${typing ? "다른 표현이에요 · AI로 확인" : "제대로 말했는데 잘못 들었어요 ✓"}</button></div>`;
+      $("#curSttOk").onclick = async (e) => {   // 말하기: 음성 인식이 잘못 들은 경우. 타이핑: AI 가 맞다고 할 때만. 통과면 방금 결과를 되돌림
+        const b = e.currentTarget;
+        if (typing) {
+          b.disabled = true; b.textContent = "AI가 확인하는 중…";
+          let c; try { c = await aiAccept(q.ko, q.en, r.text, x.g ? `${x.gs.name} (${x.gs.rule})` : ""); }
+          catch (err) { toast(err.message); if (b.isConnected) { b.disabled = false; b.textContent = "다른 표현이에요 · AI로 확인"; } return; }
+          if (!b.isConnected) return;   // 그사이 다음 문제로 넘어감
+          if (!c.ok) { b.outerHTML = `<div class="small" role="status"><b style="color:var(--bad)">아직 틀린 곳이 있어요.</b> ${esc(c.why)}${c.fix !== r.text ? `<br>고치면: <span class="en">${esc(c.fix)}</span>` : ""}</div>`; return; }
+          b.outerHTML = `<div class="small" role="status" style="color:var(--good)">✓ AI 확인: 맞는 표현이에요</div>`;
+        }
         if (!settled) return reveal(true);
         if (lastOk) return;
         if (prev) S.cur.items[x.id] = prev; else delete S.cur.items[x.id];
@@ -2989,7 +3004,7 @@ function renderVault(v) {
 // ── 장면 게임(game.js)에 넘겨주는 것: 상태는 동기화 때 통째로 바뀌므로 항상 S 를 다시 읽게 한다 ──
 game((g) => g.init({ get S() { return S; }, save, log, today, addDays, norm, esc, toast, speak, streak, daySent, dueCount: () => dueItems().length, addWrong, shadowResult, exprMark, recordSpeak, hearSentence, hearHtml, wordDiff, hintText, tappable, wrapWords, rvBtn, wdBtn, tapTip, todayScenario, openSheet, closeSheet, startRoleplay, newScenarioSheet, curSession, go, render }));
 // ── 원어민 학교(school.js)에 넘겨주는 것 ──
-school((s) => s.init({ get S() { return S; }, save, log, today, addDays, norm, toks, editOk, esc, toast, speak, tappable, wrapWords, rvBtn, wdBtn, tapTip, closeQuick, quickOpen: () => !!Q, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
+school((s) => s.init({ get S() { return S; }, aiAccept, save, log, today, addDays, norm, toks, editOk, esc, toast, speak, tappable, wrapWords, rvBtn, wdBtn, tapTip, closeQuick, quickOpen: () => !!Q, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
   todayLeft: () => ({ ...curTodayLeft(), doneNew: Math.min(curNewToday(), curQuota()), quota: curQuota(), doneGram: Math.min(gramNewToday(), gramQuota()), gramQuota: gramQuota(), test: !!curTestDue() }),
   gramInfo: (key) => { const g = GRAM_SETS.find((x) => x.key === key), xs = GRAM_LIST.filter((x) => x.gkey === key); return g && { name: g.name, seen: xs.filter((x) => curSt(x.id)).length, n: xs.length }; },
   openMono: (id) => { S.done["mpick:" + today()] = id; monoStep = "listen"; monoLast = null; save(); go("mono"); } }));

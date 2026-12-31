@@ -425,7 +425,15 @@ async function runAct(v, k, q, b = $(`[data-r="${k}"]`, v)) {
   if (k === "next") return advance(); if (k === "idk") return r.set || settle(v, false, -1);
   if (k === "hint") { $("#scHint", v).hidden = false; q.hint = 1; return; }
   if (k === "voice" || k === "type") { if (r.set || (A.S.settings.curMode === "type") === (k === "type")) return; A.S.settings.curMode = k; A.save(); return drawRun(v); }
-  if (k === "heard") { r.res[r.res.length - 1].ok = true; const a = $("#scAns", v); $(".sc-exp", a)?.classList.replace("bad", "ok"); $(".sc-res", a).textContent = "✓ 맞은 걸로 했어요"; $('[data-r="heard"]', a)?.remove(); return; }
+  if (k === "heard") {
+    if (A.S.settings.curMode === "type") {   // 타이핑한 말은 AI 가 고칠 데 없이 맞다고 할 때만 통과
+      b.disabled = true; b.textContent = "AI가 확인하는 중…";
+      let c; try { c = await A.aiAccept(x.xk, x.x, q.said); }
+      catch (err) { A.toast(err.message); if (b.isConnected) { b.disabled = false; b.textContent = "다른 말이에요 · AI로 확인"; } return; }
+      if (!b.isConnected || V.run !== r) return;
+      if (!c.ok) { b.outerHTML = `<div class="small" role="status"><b style="color:var(--bad)">아직 틀린 곳이 있어요.</b> ${A.esc(c.why)}</div>`; return; }
+    }
+    r.res[r.res.length - 1].ok = true; const a = $("#scAns", v); $(".sc-exp", a)?.classList.replace("bad", "ok"); $(".sc-res", a).textContent = "✓ 맞은 걸로 했어요"; $('[data-r="heard"]', a)?.remove(); return; }
   if (k === "mic") {
     if (r.set || r.busy) return; const out = $("#scOut", v), inp = $("#scIn", v); let text = "";
     if (inp) { text = inp.value.trim(); if (!text) return inp.focus(); } else { r.busy = 1; hush(); try { const h = await A.hearSentence(x.x, out); text = h?.text || ""; } catch (e) { out.textContent = e.message; } r.busy = 0; if (V.run !== r || !out.isConnected || !text) return; }
@@ -445,7 +453,7 @@ function settle(v, ok, oi, j) {
   const card = PIC && $(".sc-q", v); if (card) card.style.minHeight = card.offsetHeight + "px";   // 문제 자리에 설명이 들어가도 화면 높이가 그대로이게
   const mine = !ok && oi >= 0 ? `<div class="small sc-mine"><span class="muted">내가 고른 답</span> ${esc(q.o[oi].h)}</div>` : "";
   $("#scAns", v).innerHTML = `<div class="${PIC ? "" : "card "}sc-exp ${ok ? "ok" : "bad"}"><div class="small sc-res">${ok ? "✓ 맞았어요" : q.ty === "say" ? "이렇게 말해요" : "✗ 정답은 이거예요"}</div>${x ? reveal(x, !!PIC) : `${PIC ? `<p class="small muted">${esc(q.q)}</p>` : ""}<b>${esc(q.o.find((o) => o.ok).h)}</b>`}${PIC ? mine : ""}
-    ${j && !ok && j.score >= 20 ? `<div class="small sc-diff"><span class="muted">빠지거나 다른 곳</span> ${j.html}</div>` : ""}${!ok && q.ty === "say" && q.said ? `<button class="lnk small" data-r="heard">${A.S.settings.curMode === "type" ? "다른 말이지만 맞게 썼어요" : "제대로 말했는데 잘못 들었어요"}</button>` : ""}</div><button class="btn primary big" data-r="next" id="scNext">${r.i + 1 >= r.qs.length && r.k !== "place" ? "결과 보기" : "다음"}</button>`;
+    ${j && !ok && j.score >= 20 ? `<div class="small sc-diff"><span class="muted">빠지거나 다른 곳</span> ${j.html}</div>` : ""}${!ok && q.ty === "say" && q.said ? `<button class="lnk small" data-r="heard">${A.S.settings.curMode === "type" ? "다른 말이에요 · AI로 확인" : "제대로 말했는데 잘못 들었어요"}</button>` : ""}</div><button class="btn primary big" data-r="next" id="scNext">${r.i + 1 >= r.qs.length && r.k !== "place" ? "결과 보기" : "다음"}</button>`;
   if (card) { stageDone(v, q, ok); card.classList.add("done"); }
   if (x) speakIn(v, x); const n = $("#scNext", v); n.focus({ preventScroll: true }); if (!PIC) n.scrollIntoView({ block: "nearest" });
 }

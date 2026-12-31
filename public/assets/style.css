@@ -42,7 +42,8 @@ h2 { font-size: 20px; } h3 { font-size: 16px; }
 
 /* layout */
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
-.top-title { flex: 1; text-align: center; font-weight: 700; }
+.top-title { flex: 1; min-width: 0; text-align: center; font-weight: 700; white-space: nowrap; }
+@media (max-width: 345px) { .topbar { gap: 6px; padding-left: 12px; padding-right: 12px; } .top-title { font-size: 15px; letter-spacing: -.02em; } }
 .code-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; cursor: pointer; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .dot.ok { background: var(--good); } .dot.busy { background: var(--warn); } .dot.err { background: var(--bad); }
@@ -455,3 +456,20 @@ html, body { overflow-x: hidden; }
 .nx:first-of-type { border-top: 0; }
 #lifeCard .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 #lifeCard .chip { min-height: 36px; }
+
+/* 원어민 문장 체크 */
+.nc-bar input { min-width: 0; flex: 1; } .nc-bar .btn { flex: none; white-space: nowrap; }
+.nc-bar + details { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.nc-en { font-size: 20px; line-height: 1.45; font-weight: 600; margin: 8px 0 4px; }
+.nc-en .dw-ok, .nc-old .dw-ok { color: inherit; font-weight: inherit; }
+.nc-en .dw-miss { color: var(--good); background: var(--good-soft); text-decoration: none; font-weight: inherit; border-radius: 5px; padding: 0 3px; }
+.nc-old .dw-miss { text-decoration: line-through; font-weight: 600; }
+.nc-rv { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 10px; padding: 7px 7px 7px 11px; min-height: 44px; border-radius: 11px; background: var(--surface-2); }
+.nc-rv b { color: var(--good); } .nc-rv .act { background: var(--surface); }
+.nc-said { margin: 10px 0 0; } .nc-mine { margin-top: 14px; } .nc-mine .label { margin: 0 0 2px; }
+.nc-er { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.nc-er li { padding-left: 10px; border-left: 3px solid var(--bad-soft); font-size: 15px; }
+.nc-er s { color: var(--bad); } .nc-er b { color: var(--good); }
+.nc-more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; } .nc-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.nc-more > p { margin: 10px 0 0; } .nc-alt { margin-top: 14px; } .nc-alt .acts { margin-top: 5px; } .nc-a + .nc-a { margin-top: 12px; }
+.nc-re { min-height: 24px; } .nc-note { margin: 12px 2px 0; } .nc-past { margin: 18px 2px 0; }

@@ -305,6 +305,7 @@ function addManualReview(it, useNatural) {
   S.wrong.unshift(w); save(); return true;
 }
 async function reviewAddCheck(v) {
+  const typed = $("#rvAddIn").value; if (typed.split("\n").some(isKo)) { $("#rvAddIn").value = ""; return openTools("check", typed); }   // 한국어가 있으면 문장 체크로
   const lines = $("#rvAddIn").value.split(/\n+/).map((x) => x.trim()).filter((x) => /[A-Za-z]/.test(x));
   const msg = $("#rvAddMsg"), out = $("#rvAddOut"), btn = $("#rvAddGo");
   if (!lines.length) return toast("영어 문장을 한 줄에 하나씩 넣어 주세요");
@@ -416,9 +417,11 @@ function recordSpeak(sc, i, score) {
   S.speak[key] = rec; save(); return rec;
 }
 const ERR_TYPES = ["관사", "시제", "전치사", "어순", "어휘 선택", "수 일치", "구어체 표현", "기타"];
+/** 틀린 유형 기록(약점 TOP 3). 되돌릴 수 있게 넣은 줄의 id 를 돌려줌 */
 function recordErrors(types) {
-  for (const t of types.slice(0, 3)) S.errors.unshift({ id: uid(), at: new Date().toISOString(), d: today(), t: ERR_TYPES.includes(t) ? t : "기타" });
-  S.errors = S.errors.slice(0, 300);
+  const add = types.slice(0, 3).map((t) => ({ id: uid(), at: new Date().toISOString(), d: today(), t: ERR_TYPES.includes(t) ? t : "기타" }));
+  S.errors = [...add, ...S.errors].slice(0, 300);
+  return add.map((e) => e.id);
 }
 
 // ── 음성: 듣기(TTS)·따라 말하기(STT) ────────────────────
@@ -463,7 +466,7 @@ function similarity(a, b) {
 
 // ── AI ──────────────────────────────────────────────────
 // ── AI 호출: 같은 질문은 기기에 저장해 둔 답을 바로 쓰고(한도 절약), 연결이 끊기거나 서버가 잠깐 바쁘면 자동으로 다시 시도 ──
-const AI_CACHE_TASKS = new Set(["naturalize", "correct", "review_add", "gloss"]);   // 같은 입력이면 같은 답이 맞는 작업만(새로 만들기 작업은 제외, 단어 풀이는 따로 저장)
+const AI_CACHE_TASKS = new Set(["native", "correct", "review_add", "gloss"]);   // 같은 입력이면 같은 답이 맞는 작업만(새로 만들기 작업은 제외, 단어 풀이는 따로 저장)
 const AI_CACHE_MAX = 300, AI_CACHE_DAYS = 60;
 const hashStr = (str) => { let h1 = 5381, h2 = 52711; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = (h1 * 33) ^ c; h2 = (h2 * 33) ^ c; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); };
 const aiCacheKey = (task, payload) => "et:aic:" + hashStr(task + "|" + JSON.stringify(payload, Object.keys(payload).sort()));
@@ -552,24 +555,37 @@ const mmdd = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
 
 // 복습: 한 번 누르면 내일부터 나오고, 방금 넣은 것은 다시 누르면 빠짐. 원래 있던 문장의 기록은 건드리지 않음
 const rvFresh = new Map();   // 이번에 새로 넣은 문장(norm → id)
+const rvBack = new Map();    // 다 익힌 문장을 다시 넣은 것(norm → 넣기 전 상태). 다시 누르면 그대로 되돌림
 const rvRow = (en) => { const k = norm(en); return k ? S.wrong.find((x) => !x.del && norm(x.en) === k) : null; };
 const rvOn = (en) => { const w = rvRow(en); return !!w && !w.mastered; };
-function toggleReview({ en, ko, why, src }) {
+/** 이번에 넣었고 아직 풀지 않아서 되돌릴 수 있는지: "new" 새로 넣음, "back" 다 익힌 것을 다시 넣음, "" 원래 있던 문장 */
+const rvUndo = (en) => { const k = norm(en), w = rvRow(en), old = rvBack.get(k); return !w || w.mastered ? "" : old && old.id === w.id && (w.reps || 0) === old.reps ? "back" : rvFresh.get(k) === w.id && !w.reps ? "new" : ""; };
+/** o: en 문장, ko 뜻, why 해설, src 출처. 문장 체크는 mine 내가 쓴 영어, types 틀린 유형, koOk 점검이 끝난 뜻, koSaid 처음 쓴 한국어도 남김 */
+function toggleReview({ en, ko, why, src, mine, types, koOk, koSaid }) {
   const k = norm(en), w = rvRow(en), now = nowIso(); if (!k) return "";
   if (w && !w.mastered) {
-    if (rvFresh.get(k) !== w.id || w.reps) return "dup";
-    S.wrong = S.wrong.filter((x) => x.id !== w.id); rvFresh.delete(k); save(); return "off";
+    const u = rvUndo(en); if (!u) return "dup";
+    if (u === "back") { Object.assign(w, rvBack.get(k), { upd: now }); rvBack.delete(k); } else { S.wrong = S.wrong.filter((x) => x.id !== w.id); rvFresh.delete(k); }
+    save(); return "off";
   }
-  if (w) { Object.assign(w, { mastered: false, box: 0, streak: 0, due: tomorrow(), upd: now }); save(); return "on"; }   // 다 익힌 문장을 다시 넣음
+  if (w) { rvBack.set(k, { id: w.id, mastered: true, box: w.box, streak: w.streak, due: w.due, reps: w.reps || 0 }); Object.assign(w, { mastered: false, box: 0, streak: 0, due: tomorrow(), upd: now }); save(); return "on"; }   // 다 익힌 문장을 다시 넣음
   const info = sentInfo(en), nw = { id: uid(), ko: ko || info.ko || "", en: String(en).trim(), src: src || "문장에서 담음", reps: 0, okc: 0, miss: 0, streak: 0, manual: true, at: now, upd: now, box: 0, due: tomorrow(),
-    mine: "", why: why || (info.key ? `${info.key} = ${info.keyKo}` : ""), natural: "", types: [] };
+    mine: mine || "", why: why || (info.key ? `${info.key} = ${info.keyKo}` : ""), natural: "", types: types || [], ...(koOk ? { koOk } : {}), ...(koSaid ? { koSaid } : {}) };
   S.wrong.unshift(nw); rvFresh.set(k, nw.id); save();
   if (!nw.ko) fillSoon();
   return "on";
 }
 const rvLabel = (on) => `<i>${on ? "✓" : "＋"}</i>복습`, wdLabel = (on) => `<i>${on ? "✓" : "＋"}</i>단어장`;
 /** 문장 옆 '＋ 복습' 단추 */
-const rvBtn = (en, ko, why) => { const on = rvOn(en); return norm(en) ? `<button type="button" class="act pick${on ? " on" : ""}" aria-pressed="${on}" data-rv="${esc(JSON.stringify({ en, ko: ko || "", why: why || "" }))}">${rvLabel(on)}</button>` : ""; };
+const rvBtn = (en, ko, why, more) => { const on = rvOn(en); return norm(en) ? `<button type="button" class="act pick${on ? " on" : ""}" aria-pressed="${on}" data-rv="${esc(JSON.stringify({ en, ko: ko || "", why: why || "", ...more }))}">${rvLabel(on)}</button>` : ""; };
+/** 자동으로 넣은 문장의 복습 상태 한 줄(빼기·다시 넣기). o = toggleReview 에 넣는 값 */
+function rvLine(o) {
+  const w = rvRow(o.en), on = !!w && !w.mastered, u = rvUndo(o.en), b = (t) => `<button type="button" class="act" data-rv="${esc(JSON.stringify(o))}" data-own aria-pressed="${on}">${t}</button>`;
+  if (!on) return w ? `<span>이미 다 익힌 문장이에요</span>${b("다시 복습하기")}` : `<span class="muted">복습에서 뺐어요</span>${b("다시 넣기")}`;
+  const when = w.due <= today() ? "오늘" : w.due === tomorrow() ? "내일" : mmdd(w.due);
+  if (!u) return `<span class="muted">이미 복습에 있어요 · 다음 복습 ${when}</span>`;
+  return `<span><b>✓ ${u === "back" ? "다 익힌 문장인데 다시 넣었어요" : "복습에 넣었어요"}</b> · ${when}부터</span>${b("빼기")}`;
+}
 
 // 단어장: 뜻이 아직 없어도 담기고, 찾는 대로 채워짐
 const wordKey = (w) => String(w || "").toLowerCase().replace(/[’]/g, "'").replace(/'s$/, "").replace(/\s+/g, " ").trim();
@@ -587,7 +603,8 @@ function toggleWord({ w, ko, ex, exKo, back }) {
 const wdBtn = (w, ko, ex, exKo) => { const on = !!wordRow(w); return `<button type="button" class="act pick${on ? " on" : ""}" aria-pressed="${on}" data-wd="${esc(JSON.stringify({ w, ko: ko || "", ex: ex || "", exKo: exKo || "" }))}">${wdLabel(on)}</button>`; };
 /** 화면에 보이는 담기 단추를 지금 상태로 맞춤 */
 function paintPicks() {
-  for (const b of document.querySelectorAll("[data-rv],[data-wd]")) {
+  for (const el of document.querySelectorAll("[data-rvtx]")) { const had = el.contains(document.activeElement); el.innerHTML = rvLine(JSON.parse(el.dataset.rvtx)); if (had) $("button", el)?.focus({ preventScroll: true }); }
+  for (const b of document.querySelectorAll("[data-rv]:not([data-own]),[data-wd]")) {
     const rv = "rv" in b.dataset, on = rv ? rvOn(JSON.parse(b.dataset.rv).en) : !!wordRow(JSON.parse(b.dataset.wd).w);
     if ((b.getAttribute("aria-pressed") === "true") === on) continue;
     b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.innerHTML = rv ? rvLabel(on) : wdLabel(on);
@@ -817,9 +834,10 @@ function openSheet(html) { sheetDone = null; $("#sheetBody").innerHTML = html; $
 let sheetDone = null;   // 창을 닫을 때 한 번 할 일(수업 중간에 닫아도 뒤 화면의 숫자를 새로 그림)
 function closeSheet() { closeQuick(); $("#sheet").hidden = true; document.body.style.overflow = ""; window.speechSynthesis?.cancel(); const f = sheetDone; sheetDone = null; f?.(); }
 
+/** 도구 창: word 단어 검색, check 원어민 문장 체크. prefill 을 주면 바로 찾음 */
 function openTools(tab = "word", prefill = "") {
   openSheet(`<h2 style="margin-bottom:6px">도구</h2>
-    <div class="seg" id="toolSeg"><button data-t="word">단어 검색</button><button data-t="conv">원어민처럼 바꾸기</button></div>
+    <div class="seg" id="toolSeg"><button data-t="word">단어 검색</button><button data-t="check">원어민 문장 체크</button></div>
     <div id="toolBody"></div>`);
   const show = (t) => {
     [...$("#toolSeg").children].forEach((b) => b.classList.toggle("on", b.dataset.t === t));
@@ -829,14 +847,9 @@ function openTools(tab = "word", prefill = "") {
       $("#wForm").onsubmit = (e) => { e.preventDefault(); const v = $("#wIn").value.trim(); if (v) wordLookup(v, $("#wOut")); };
       $("#toolBody").querySelectorAll("[data-rw]").forEach((b) => (b.onclick = () => { $("#wIn").value = b.dataset.rw; wordLookup(b.dataset.rw, $("#wOut")); }));
       if (prefill) wordLookup(prefill, $("#wOut"));
-    } else {
-      $("#toolBody").innerHTML = `<p class="small muted">한국어(또는 어색한 영어)를 쓰면 원어민이 실제로 말하는 방식으로 바꿔 드려요.</p>
-        <textarea id="cIn" rows="3" placeholder="예: 오늘 아이가 열이 좀 있어서 일찍 데리러 왔어요">${esc(prefill)}</textarea>
-        <button class="btn primary big" id="cGo" style="margin-top:8px">원어민처럼 바꾸기</button><div id="cOut"></div>`;
-      $("#cGo").onclick = () => convert($("#cIn").value.trim(), $("#cOut"));
-    }
+    } else ncOpen(prefill);
   };
-  $("#toolSeg").onclick = (e) => { const b = e.target.closest("button"); if (b) { prefill = ""; show(b.dataset.t); } };
+  $("#toolSeg").onclick = (e) => { const b = e.target.closest("button"); if (b && !b.classList.contains("on")) { prefill = ""; show(b.dataset.t); } };
   show(tab);
 }
 const openWord = (w) => openTools("word", w);
@@ -894,18 +907,152 @@ async function wordLookup(word, out) {
 }
 const wordCache = new Map();
 
-async function convert(text, out) {
-  if (!text) return;
-  out.innerHTML = `<div class="card"><span class="spinner"></span> 바꾸는 중…</div>`;
-  try {
-    const x = await ai("naturalize", { text });
-    const row = (label, en) => en ? `<div class="item"><div class="label">${label}</div><div class="en">${tappable(en, label === "가장 자연스럽게" ? x.key : "", x.ko)}</div><div class="acts">${sayBtns(en)}${starBtn({ en, ko: x.ko || text, key: x.key, keyKo: x.keyKo, src: "변환" })}</div></div>` : "";
-    out.innerHTML = `<div class="card">${row("가장 자연스럽게", x.best)}${row("더 캐주얼 (Kiwi)", x.casual)}${row("더 정중하게", x.polite)}
-      ${x.key ? `<div class="keybox"><b>${esc(x.key)}</b> — ${esc(x.keyKo || "")} ${ygBtn(x.key)}${x.keyKo ? wdBtn(x.key, x.keyKo, x.best, x.ko) : ""}</div>` : ""}
-      ${(x.notes || []).length ? `<ul class="small">${x.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}</div>`;
-    log("convert");
-  } catch (e) { out.innerHTML = `<div class="card empty">${esc(e.message)}</div>`; }
+// ── 원어민 문장 체크 ────────────────────────────────────
+// 한국어나 영어로 쓴 문장(한 번에 5문장) → 맞는지 + 원어민 문장 + 복습에 자동으로 넣기.
+// 복습에 남아 외우는 문장이라 AI 가 적은 '고칠 곳'을 그대로 믿지 않고 nativeVerdict 로 다시 판정함. 쓴 문장은 내 학습 이력(복습 줄)에만 남음
+/** 한국어로 쓴 문장인지(worker 의 sayRows 와 같은 기준) */
+const isKo = (t) => { const h = (t.match(/[가-힣ㄱ-ㅎ]/g) || []).length, e = (t.match(/[A-Za-z]/g) || []).length; return h >= 2 || (h >= 1 && h >= e); };
+const SAY_ABBR = /(^|[\s\d("'“‘])((?:[a-z]\.)+[a-z]|mr|mrs|ms|dr|st|mt|rd|ave|jr|sr|prof|vs|etc|approx|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|[a-hj-z])\.$/i;
+/** 붙여 쓴 글을 문장으로 나눔: 줄바꿈은 늘 나누고, 한 줄 안에서는 마침표 뒤에서 나눔(Mr.·a.m.·말줄임표·따옴표 뒤 이어지는 말은 그대로). 한두 낱말은 옆 문장에 붙임 */
+function splitSay(text) {
+  const out = [], few = (t) => t.split(/\s+/).length <= (isKo(t) ? 1 : 2);
+  for (const raw of String(text || "").split(/\n+/)) {
+    const line = raw.replace(/^\s*(?:[-•*·]|\d{1,2}[.)])\s+/, "").trim(), put = []; let from = 0;
+    const add = (t) => { const p = put[put.length - 1]; if (!t) return; if (p && (few(t) || few(p))) put[put.length - 1] = p + " " + t; else put.push(t); };
+    for (const m of line.matchAll(/[.!?。！？…]+["'”’)]*\s+/g)) {
+      const end = m.index + m[0].length, part = line.slice(from, end).trim(), next = line[end] || "";
+      if (SAY_ABBR.test(part) || (/["'”’)…]|\.\./.test(m[0]) && !/[A-Z가-힣"'“‘(]/.test(next))) continue;
+      add(part); from = end;
+    }
+    add(line.slice(from).trim());
+    out.push(...put.filter((t) => /[A-Za-z가-힣]/.test(t)));
+  }
+  return out;
 }
+/** 판정 v: ko 한국어로 씀 · same 그대로 맞음 · nat 문법은 맞고 원어민은 다르게 말함 · fix 고칠 곳 있음 · soft 고칠 곳은 없는데 다듬음.
+ *  줄임말·대소문자·미국/영국 철자만 다른 것은 틀린 것이 아님. 고칠 곳을 적고도 문장은 안 고친 답이면 고쳐 넣어, 틀린 문장이 복습에 들어가지 않게 함 */
+function nativeVerdict(x) {
+  if (x.isKo) return { ...x, v: "ko", errors: [], fixed: "" };
+  const eq = (a, b) => similarity(a, b) === 100, src = x.src;
+  const swap = (t, a, b) => { if (!a) return t; const re = new RegExp(`(^|[^A-Za-z'’])${a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z'’])`, "i"); return t.replace(re, (m, p) => p + b).replace(/\s+/g, " ").trim(); };
+  let en = x.en, fixed = x.fixed || x.en, errors = (x.errors || []).filter((e) => !eq(e.wrong || "", e.right || ""));
+  if (errors.length && eq(fixed, src)) {
+    errors = errors.filter((e) => swap(src, e.wrong, e.right) !== src);
+    fixed = errors.reduce((t, e) => swap(t, e.wrong, e.right), fixed);
+  }
+  if (errors.length && eq(en, src)) en = fixed;
+  return { ...x, en, fixed, errors, v: errors.length ? "fix" : !eq(fixed, src) ? "soft" : !eq(en, src) ? "nat" : "same" };
+}
+/** 복습 목록이 보이는 중이면 새 문장이 보이게 다시 그림(푸는 중이거나 쓰던 글이 있으면 건드리지 않음) */
+function ncRefresh() {
+  if (!NC.dirty) return; NC.dirty = false;
+  if (TAB !== "vault" || vaultMode !== "due" || ($("#rvQ") && !$("#rvGo")) || $("#rvAddIn")?.value) return;
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+const NC = { list: [], busy: false, text: "", note: "", err: "", dirty: false }, NC_SRC = "문장 체크", NC_MAX = 5;
+const ncFine = (x) => !!x && /[A-Za-z]/.test(x.en || "") && /[가-힣]/.test(x.ko || "") && !looksBroken(x.en) && !looksBroken(x.ko);
+/** 답 하나를 판정해서 원어민 문장을 복습에 넣음. again: '다시 확인'으로 바뀐 답(문장 수는 다시 세지 않음) */
+function ncTake(x, again) {
+  const c = nativeVerdict(x), w = rvRow(c.en), ko = c.v === "ko", types = [...new Set(c.errors.map((e) => e.type))].filter((t) => ERR_TYPES.includes(t));
+  c.o = { en: c.en, ko: c.ko, why: c.why, src: NC_SRC, koOk: c.ko, mine: ko || c.v === "same" ? "" : c.src, types, koSaid: ko ? c.src : "" };
+  if (w && !w.mastered) return c;   // 이미 복습 중이면 기록을 건드리지 않음
+  if (!w || c.v !== "same") c.added = toggleReview(c.o) === "on";   // 다 익힌 문장을 이번에도 맞게 썼으면 다시 넣지 않음
+  if (c.v === "fix") c.er = recordErrors(types.length ? types : ["기타"]);
+  NC.dirty = true;
+  if (again) save(); else log(ko ? "convert" : "check");
+  return c;
+}
+async function nativeCheck(text) {
+  const rows = splitSay(text).filter((t, i, all) => all.indexOf(t) === i), inp = $("#nIn");
+  if (NC.busy) return toast("앞 문장을 아직 보고 있어요");
+  if (!rows.length) { inp?.focus(); return toast("한국어나 영어로 문장을 써 주세요"); }
+  if (rows.some((t) => t.length > 300)) return toast("한 문장이 너무 길어요(300자까지). 나눠서 써 주세요");
+  const pick = rows.slice(0, NC_MAX), rest = rows.slice(NC_MAX), sent = pick.join("\n");
+  Object.assign(NC, { list: [], busy: true, text, note: "", err: "" }); inp?.blur(); ncDraw();
+  try {
+    const r = await ai("native", { text: sent }), got = pick.map((src, i) => { const x = (r.items || []).find((y) => +y.n === i + 1); return x && { ...x, src, isKo: isKo(src) }; });
+    const miss = pick.filter((_, i) => !ncFine(got[i]));
+    if (miss.length) lsDel(aiCacheKey("native", { text: sent }));
+    if (miss.length === pick.length) throw new Error("답이 깨져서 왔어요. 다시 눌러 주세요");
+    NC.list = got.filter(ncFine).map((x) => ncTake(x)); NC.list.forEach((c) => (c.sent = sent));
+    NC.text = [...miss, ...rest].join("\n");
+    NC.note = miss.length ? `${miss.length}문장은 답이 깨져서 입력칸에 남겨 두었어요.` : rest.length ? `한 번에 ${NC_MAX}문장씩 봐요. 남은 ${rest.length}문장은 입력칸에 있어요.` : "";
+    const box = $("#nIn"); if (box) { if (box.value === text) box.value = NC.text; }
+    if (!box || $("#sheet").hidden) { toast(`원어민 문장 ${NC.list.length}개를 찾았어요. 위쪽 ‘문장 체크’를 누르면 볼 수 있어요`, 3500); ncRefresh(); }
+  } catch (e) { NC.err = e.message; }
+  finally { NC.busy = false; ncDraw(); }
+}
+/** 답이 이상할 때: 더 정확한 모델이 생각하고 다시 답함. 답이 바뀌면 첫 답으로 넣은 복습과 틀린 유형 기록을 되돌리고 새 답을 넣음 */
+async function ncRedo(c) {
+  if (c.busy) return; Object.assign(c, { busy: true, re: "" }); ncDraw();
+  try {
+    const r = await ai("native", { text: c.src, engine: "best" }), x = { ...(r.items || [])[0], src: c.src, isKo: isKo(c.src) };
+    if (!ncFine(x)) throw new Error("답이 깨져서 왔어요. 다시 눌러 주세요");
+    const v = nativeVerdict(x);
+    if (similarity(v.en, c.en) === 100 && (v.v === "fix") === (c.v === "fix")) c.re = "✓ 다시 확인해도 같은 답이에요";
+    else {
+      if (c.added && rvUndo(c.en)) toggleReview(c.o);
+      if (c.er) S.errors = S.errors.filter((e) => !c.er.includes(e.id));
+      lsDel(aiCacheKey("native", { text: c.sent })); aiCachePut(aiCacheKey("native", { text: c.src }), { items: [{ ...x, n: 1 }] });
+      const n = ncTake(x, true), i = NC.list.indexOf(c); n.sent = c.src; n.re = "다시 확인해서 답을 바꿨어요. 복습도 새 문장으로 바꿨어요"; if (i >= 0) NC.list[i] = n;
+      save();
+    }
+  } catch (e) { c.re = "⚠️ " + e.message; }
+  finally { c.busy = false; ncDraw(); }
+}
+/** 결과 카드: 원어민 문장(바뀐 말은 초록), 뜻, 복습 상태, 내가 쓴 문장(고칠 말은 빨강)과 이유, 다른 표현 */
+function ncCard(c, i, all) {
+  const d = c.v === "ko" || c.v === "same" ? null : wordDiff(c.en, c.src), much = d && d.missed.length > c.en.split(/\s+/).length * 0.6;
+  const own = c.v !== "ko" && c.v !== "nat" && similarity(c.fixed, c.en) < 100 ? c.fixed : "", more = { src: NC_SRC, koOk: c.ko };   // 내 말을 살린 문장도 고를 수 있게
+  const bare = (t) => t.replace(/[\s.,!?~…]/g, ""), said = c.v === "ko" ? (bare(c.src) === bare(c.ko) ? "" : "내가 쓴 말: " + c.src) : c.v === "same" && bare(c.src) !== bare(c.en) ? "대문자·줄임말·철자 방식만 다듬었어요" : "";
+  const tag = { ko: ["", "한국어 → 영어"], same: ["good", "✓ 그대로 맞아요"], nat: ["new", "문법은 맞아요"], fix: ["bad", `고칠 곳 ${c.errors.length}개`], soft: ["new", "조금 다듬었어요"] }[c.v];
+  const why = c.why && !looksBroken(c.why) && (c.v !== "fix" || own || !c.errors.some((e) => e.note)) ? c.why : "", alts = (c.alts || []).filter((a) => !looksBroken(a.en) && !looksBroken(a.ko));
+  const open = c.open ?? (all.length === 1);
+  return `<section class="card nc" aria-label="문장 체크 결과 ${i + 1}">
+    <div class="row spread"><span class="label" style="margin:0">${c.v === "same" ? "원어민도 이렇게 말해요" : "원어민은 이렇게 말해요"}</span><span class="rvtag ${tag[0]}">${tag[1]}</span></div>
+    <div class="en nc-en">${d && !much ? `<span data-en="${esc(c.en)}" data-ko="${esc(c.ko)}">${d.html}</span>` : tappable(c.en, c.key, c.ko)}</div>
+    <div class="ko">${esc(c.ko)}</div>
+    <div class="acts">${sayBtns(c.en)}</div>
+    <div class="nc-rv small" role="status" data-rvtx="${esc(JSON.stringify(c.o))}">${rvLine(c.o)}</div>
+    ${said ? `<p class="small muted nc-said">${esc(said)}</p>` : ""}
+    ${c.v === "fix" || c.v === "soft" || c.v === "nat" ? `<div class="nc-mine"><div class="label">내가 쓴 문장${c.v === "nat" ? " · 이것도 맞아요" : ""}</div><div class="en nc-old"><span data-en="${esc(c.src)}">${wordDiff(c.src, c.fixed).html}</span>${c.v === "nat" ? ` ${rvBtn(c.fixed, c.ko, "", more)}` : ""}</div></div>` : ""}
+    ${c.errors.length ? `<ul class="nc-er">${c.errors.map((e) => `<li><span class="en">${e.wrong ? `<s>${esc(e.wrong)}</s>` : ""}${e.wrong && e.right ? " → " : ""}${e.right ? `<b>${esc(e.right)}</b>` : ""}</span>${e.wrong && e.right ? "" : e.right ? " 넣기" : " 빼기"}${ERR_TYPES.includes(e.type) && e.type !== "기타" ? ` <span class="rvtag">${esc(e.type)}</span>` : ""}${e.note && !looksBroken(e.note) ? `<div class="small muted">${esc(e.note)}</div>` : ""}</li>`).join("")}</ul>` : ""}
+    <details class="nc-more" data-nci="${i}"${open ? " open" : ""}><summary class="small">설명 · 다른 표현 · 다시 확인</summary>
+      ${why ? `<p class="small">💡 ${esc(why)}</p>` : ""}
+      ${own ? `<div class="nc-alt"><div class="label">내 말을 살려 고치면</div><div class="en">${tappable(own, "", c.ko)}</div><div class="acts"><button class="act" data-say="${esc(own)}">🔊</button>${rvBtn(own, c.ko, "", more)}</div></div>` : ""}
+      ${alts.length ? `<div class="nc-alt"><div class="label">이렇게도 말해요</div>${alts.map((a) => `<div class="nc-a"><div class="en">${tappable(a.en, "", a.ko)}${a.when ? ` <span class="rvtag">${esc(a.when)}</span>` : ""}</div><div class="small muted">${esc(a.ko)}</div><div class="acts"><button class="act" data-say="${esc(a.en)}">🔊</button>${rvBtn(a.en, a.ko, "", { ...more, koOk: a.ko })}</div></div>`).join("")}</div>` : ""}
+      ${c.key && c.keyKo ? `<div class="keybox"><b>${esc(c.key)}</b> — ${esc(c.keyKo)} ${ygBtn(c.key)}${wdBtn(c.key, c.keyKo, c.en, c.ko)}</div>` : ""}
+      <p class="small nc-re">${c.busy ? '<span class="spinner"></span> 더 꼼꼼히 다시 보고 있어요 (10~30초)' : `${c.re ? `<span role="status">${esc(c.re)}</span> ` : ""}<button type="button" class="lnk" data-nre="${i}">답이 이상해요 · 다시 확인</button>`}</p></details>
+  </section>`;
+}
+function ncDraw() {
+  const out = $("#nOut"); if (!out) return;
+  out.querySelectorAll("details[data-nci]").forEach((el) => { const c = NC.list[+el.dataset.nci]; if (c && c.open != null) c.open = el.open; });
+  $("#nGo").disabled = NC.busy;
+  const shown = new Set(NC.list.map((c) => norm(c.en))), past = NC.busy ? [] : S.wrong.filter((w) => !w.del && w.src === NC_SRC && !shown.has(norm(w.en))).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 5);
+  out.innerHTML = (NC.busy ? `<div class="card" role="status"><span class="spinner"></span> 원어민 문장을 찾고 있어요 <span class="small muted">보통 5초, 길면 20초</span></div>`
+    : NC.err ? `<div class="card" role="alert"><b>답을 받지 못했어요</b><p class="small muted" style="margin:4px 0 0">${esc(NC.err)}<br>쓴 문장은 입력칸에 그대로 있고, 복습에는 넣지 않았어요.</p></div>`
+    : `${NC.note ? `<p class="small nc-note" role="status">${esc(NC.note)}</p>` : ""}${NC.list.map(ncCard).join("")}`)
+    + (past.length ? `<div class="label nc-past">최근 체크한 문장</div><div class="card tight">${past.map((w) => `<div class="item row spread"><div><div class="en">${tappable(w.en, "", w.ko)}</div><div class="ko">${esc(w.ko)}</div></div><button class="act" data-say="${esc(w.en)}" aria-label="듣기">🔊</button></div>`).join("")}</div>` : "");
+  out.querySelectorAll("details[data-nci]").forEach((el) => (el.ontoggle = () => { const c = NC.list[+el.dataset.nci]; if (c) c.open = el.open; }));
+  out.querySelectorAll("[data-nre]").forEach((b) => (b.onclick = () => ncRedo(NC.list[+b.dataset.nre])));
+}
+/** 도구 창의 문장 체크 화면. 창을 닫았다 열어도 방금 결과와 못 보낸 문장이 남아 있음 */
+function ncOpen(prefill) {
+  $("#toolBody").innerHTML = `<p class="small muted" style="margin:0 0 6px">한국어로 쓰면 영어로, 영어로 쓰면 맞는지 알려 드려요. 원어민 문장은 복습에 자동으로 들어가요.</p>
+    <textarea id="nIn" rows="2" enterkeyhint="go" aria-label="확인할 문장" placeholder="예: 창가 자리로 바꿔도 될까요?&#10;예: I am agree with you."></textarea>
+    <button class="btn primary big" id="nGo" style="margin-top:8px">원어민 문장 보기</button><div id="nOut"></div>`;
+  const inp = $("#nIn"), run = () => nativeCheck(inp.value); inp.value = prefill || NC.text;
+  $("#nGo").onclick = run;
+  inp.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); run(); } };
+  sheetDone = ncRefresh;
+  ncDraw();
+  if (prefill) run(); else if (!NC.list.length && !NC.busy) inp.focus();
+}
+/** 홈·복습 탭의 한 줄 입력칸 → 도구 창에서 이어짐 */
+const ncBar = (id) => `<h3>원어민 문장 체크</h3><p class="small muted" style="margin:4px 0 8px">맞는 문장인지 보고 원어민 문장을 복습에 넣어 드려요.</p>
+  <form class="row nc-bar" id="${id}"><input class="text" enterkeyhint="go" autocomplete="off" aria-label="확인할 문장" placeholder="한국어나 영어 문장"><button class="btn primary">확인</button></form>`;
+function ncBind(id) { const f = $("#" + id), i = f && $("input", f); if (f) f.onsubmit = (e) => { e.preventDefault(); const t = i.value.trim(); if (!t) return i.focus(); i.value = ""; openTools("check", t); }; }
 
 // 깨진 AI 문장(낱자모 나열·같은 글자 반복·0/1 나열) 숨김
 const looksBroken = (t) => typeof t === "string" && (((t.match(/[\u3131-\u318E\u1100-\u11FF]/g) || []).length >= 4) || /(.{1,6}?)\1{6,}/u.test(t) || /[01]{8,}/.test(t) || /[\uFFFD\u25A1\u25A0]/.test(t));
@@ -1386,8 +1533,6 @@ function startRoleplay(sc, custom, o = {}) {
     } catch (e) { out.textContent = e.message; $("#rpIn").value = ko; }
     finally { rp.busy = false; }
   };
-  const HANGUL = /[가-힣ㄱ-ㅎ]/;
-  const isKo = (t) => { const h = (t.match(/[가-힣ㄱ-ㅎ]/g) || []).length, e = (t.match(/[A-Za-z]/g) || []).length; return h >= 2 || (h >= 1 && h >= e); };
   const sendText = () => {
     const t = $("#rpIn").value.trim(); if (!t || rp.busy || rp.done) return;
     const last = rp.lines[rp.lines.length - 1];
@@ -1771,6 +1916,7 @@ function game(fn) { if (!window.ETGame) return null; try { return fn(window.ETGa
 function school(fn) { if (!window.ETSchool) return null; try { return fn(window.ETSchool); } catch (e) { console.error("원어민 학교", e); return null; } }
 $("#tabbar").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.tab); };
 $("#toolsBtn").onclick = () => openTools();
+if ($("#checkBtn")) $("#checkBtn").onclick = () => openTools("check");
 $("#codeChip").onclick = () => {
   openSheet(`<h2>코드 ${esc(CODE)}</h2><p class="small muted">${esc($("#syncDot").title)}</p>
     <div class="card tight small">학습을 시작한 날: ${esc(S.created)}<br>저장 문장 ${S.saved.length} · 시나리오 ${S.scenarios.length} · 복습 ${S.wrong.filter((w) => !w.mastered).length} · 단어 ${S.words.length}</div>
@@ -1859,13 +2005,13 @@ function weeklyGoals() {
   return cnt;
 }
 // ── 학습 달력: 해당 월의 실제 달력(월~일) + 월간 성과 ──
-const SENT_KINDS = ["speak", "write", "drill", "review", "shadow", "dictation", "weak", "cur", "scene"];
+const SENT_KINDS = ["speak", "write", "drill", "review", "shadow", "dictation", "weak", "cur", "scene", "check"];
 /** 하루 연습 문장 수: 문장 단위 연습 + 독백·역할극은 1회를 6문장으로 */
 const daySent = (x = {}) => SENT_KINDS.reduce((a, k) => a + (x[k] || 0), 0) + (x.mono || 0) * 6 + (x.roleplay || 0) * 6;
 /** 오늘의 할 일 4가지(스피킹 12·독백 1·영작 10·동사/5형식 10) 중 끝낸 개수 */
 const dayGoalN = (x = {}) => [(x.speak || 0) >= 12, (x.mono || 0) >= 1, (x.write || 0) >= 10, (x.drill || 0) >= 10].filter(Boolean).length;
 const isActiveDay = (d) => Object.values(S.history[d] || {}).some((v) => v > 0);
-const ACT_LABEL = [["speak", "스피킹"], ["cur", "오늘 수업"], ["school", "학교 대화"], ["write", "영작"], ["drill", "동사·5형식"], ["review", "복습"], ["shadow", "따라 말하기"], ["dictation", "받아쓰기"], ["weak", "약점 연습"], ["scene", "장면 다시 플레이"], ["mono", "독백"], ["roleplay", "역할극"]];
+const ACT_LABEL = [["speak", "스피킹"], ["cur", "오늘 수업"], ["school", "학교 대화"], ["write", "영작"], ["drill", "동사·5형식"], ["review", "복습"], ["shadow", "따라 말하기"], ["dictation", "받아쓰기"], ["weak", "약점 연습"], ["scene", "장면 다시 플레이"], ["check", "문장 체크"], ["mono", "독백"], ["roleplay", "역할극"]];
 const WD_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const wdOf = (d) => new Date(d + "T12:00:00Z").getUTCDay();
 const monthDays = (m) => { const [y, mo] = m.split("-").map(Number), n = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return [...Array(n)].map((_, i) => `${m}-${String(i + 1).padStart(2, "0")}`); };
@@ -2024,8 +2170,8 @@ function weaknessHtml() {
     + weakTrendHtml(top.map(([t]) => t));
 }
 // 약점 주간 추이: 최근 8주(월요일 시작) 동안 AI가 확인한 10문장당 교정 건수 — 전체 + TOP 유형
-// 분모 = AI가 확인하는 연습(영작·복습·약점·동사·루틴 영작 문장 수 + 역할극 1회 = 6문장, daySent와 같은 기준)
-const CHECK_KINDS = ["write", "review", "weak", "drill", "routine_w"];
+// 분모 = AI가 확인하는 연습(영작·복습·약점·동사·루틴 영작·영어 문장 체크 수 + 역할극 1회 = 6문장, daySent와 같은 기준)
+const CHECK_KINDS = ["write", "review", "weak", "drill", "routine_w", "check"];
 const checkedSent = (x = {}) => CHECK_KINDS.reduce((a, k) => a + (x[k] || 0), 0) + (x.roleplay || 0) * 6;
 const WT_MIN = 5;   // 한 주에 확인한 문장이 이보다 적으면 비율을 내지 않음(몇 문장으로 비율이 크게 흔들리지 않게)
 function weakTrendHtml(types) {
@@ -2110,7 +2256,7 @@ function weakPractice(type) {
 
 // 홈
 // 옆 사람이 보지 않게 학습 코드는 앞 두 글자만 (코드 설정 시트에서는 전체)
-const maskCode = (c) => String(c || "").slice(0, 2) + "•".repeat(Math.max(2, String(c || "").length - 2));
+const maskCode = (c) => String(c || "").slice(0, 2) + "••••";   // 점 개수는 늘 같게(코드 길이가 드러나지 않고 위쪽 제목 자리가 남게)
 
 // =========================================================
 // 📘 오늘 수업: 생활 필수 표현 600개(curriculum.js) + 원어민 학교 표현 960개(학년 640, 대학원 160, 직장 160. school.js)를 하루 10개씩 말해 보고, 모르는 것만 훈련 + 간격 복습
@@ -2406,6 +2552,7 @@ function renderHome(v) {
       <div class="stat"><b>${totalSentences}</b><span>누적 연습 문장</span></div>
       <button class="stat stat-link" data-go-saved aria-label="저장 문장 보기"><b>${S.saved.length}</b><span>저장 문장 ›</span></button>
     </div>
+    <div class="card">${ncBar("homeCheck")}</div>
     <div class="card">
       <div class="row spread"><h3>오늘의 할 일</h3><span class="small muted">${todayPct}% 완료</span></div>
       <div class="dayprog" role="progressbar" aria-valuenow="${todayPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${todayPct}%"></i></div>
@@ -2432,12 +2579,7 @@ function renderHome(v) {
       <p class="small muted" style="margin:6px 0 0">스피킹·영작·독백을 하면 진행 그래프, 복습 정답률, 자주 틀리는 유형이 하나씩 열려요.</p></div>` : ""}
     <div class="card" id="calCard"></div>
     <div class="card" id="lifeCard"></div>
-    <div class="card" id="newsExpr"></div>
-    <div class="card">
-      <h3>이 말, 영어로 뭐라고 하지?</h3>
-      <p class="small muted" style="margin:4px 0 8px">한국어를 쓰면 원어민 말투로 바꿔 드려요.</p>
-      <div class="row"><input class="text" id="qConv" placeholder="예: 우리 애가 오늘 좀 피곤해 보여요"><button class="btn primary" id="qConvGo">변환</button></div>
-    </div>`;
+    <div class="card" id="newsExpr"></div>`;
   renderCalendar();
   renderLifeCard();
   renderNewsExpr();
@@ -2447,8 +2589,7 @@ function renderHome(v) {
   if ($("#wkSetGo")) $("#wkSetGo").onclick = () => runWeeklyWeak(v);
   const gsr = $("#goSpeakRec"); if (gsr) gsr.onclick = () => { vaultMode = "speakrec"; go("vault"); };
   v.querySelector("[data-go-saved]").onclick = () => { vaultMode = "saved"; vaultQ = ""; go("vault"); };
-  $("#qConvGo").onclick = () => { const t = $("#qConv").value.trim(); openTools("conv", t); if (t) convert(t, $("#cOut")); };
-  $("#qConv").onkeydown = (e) => { if (e.key === "Enter") $("#qConvGo").click(); };
+  ncBind("homeCheck");
 }
 
 // 스피킹
@@ -2921,10 +3062,10 @@ function renderVault(v) {
         <div class="rvlist">${due.slice(0, 5).map((w) => `<div class="small">${tag(w)} <span data-wko="${esc(w.id)}">${esc(w.ko)}</span></div>`).join("")}${due.length > 5 ? `<div class="small muted">… 외 ${due.length - 5}문장</div>` : ""}</div>
         <div id="rvQ" style="margin-top:10px"><button class="btn primary big" id="rvGo">복습 시작</button></div>`
       : total ? `<div class="empty">✅ 오늘 복습 ${doneToday}문장 완료! (하루 최대 ${REVIEW_DAILY_CAP})<br><span class="small">남은 ${total}문장은 내일 이어서 나와요.</span></div>`
-      : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 문장 옆 ‘＋ 복습’을 누른 문장, 아래에서 직접 넣은 문장이 여기로 들어와요.</span></div>`}</div>
+      : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 문장 옆 ‘＋ 복습’을 누른 문장, 문장 체크에 쓴 문장이 여기로 들어와요.</span></div>`}</div>
       ${S.wrong.some(koRough) || koJob ? `<div class="card" id="koCard"></div>` : ""}
-      <div class="card"><details id="rvAddBox"${S.wrong.length ? "" : " open"}><summary><b>＋ 복습 문장 직접 추가</b> <span class="small muted">따로 훈련하고 싶은 영어 문장</span></summary>
-        <p class="small muted" style="margin:8px 0 6px">한 줄에 한 문장씩, 최대 10문장. AI가 뜻·문법·원어민 자연스러움을 검토한 뒤 고를 수 있게 보여 드려요.</p>
+      <div class="card">${ncBar("rvCheck")}<details id="rvAddBox"><summary><b>영어 문장 여러 개를 골라서 넣기</b></summary>
+        <p class="small muted" style="margin:8px 0 6px">한 줄에 한 문장씩, 최대 10문장. AI가 뜻·문법·자연스러움을 검토하면 내 문장과 고친 문장 중에서 골라 넣어요.</p>
         <textarea class="text" id="rvAddIn" rows="4" placeholder="e.g. I'm keen to catch up sometime next week.&#10;Could you give me a hand with this?"></textarea>
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="rvAddGo">검토하기</button><span class="small muted" id="rvAddMsg"></span></div>
         <div id="rvAddOut"></div></details></div>
@@ -2935,7 +3076,7 @@ function renderVault(v) {
       if (w?.saved) for (const sv of S.saved) if (norm(sv.en) === norm(w.en)) { sv.noRv = true; sv.upd = new Date().toISOString(); }   // 저장은 두고 복습에서만 뺌
       S.wrong = S.wrong.filter((x) => x.id !== b.dataset.delw); save(); renderVault(v);
     }));
-    $("#rvAddGo").onclick = () => reviewAddCheck(v);
+    $("#rvAddGo").onclick = () => reviewAddCheck(v); ncBind("rvCheck");
     koPaint();
   } else if (vaultMode === "saved") {
     const list = f(S.saved, ["en", "ko", "src"]);

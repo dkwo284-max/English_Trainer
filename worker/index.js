@@ -8,7 +8,7 @@
 // 빠른 작업(단어·변환·교정)은 Flash-Lite 먼저, 긴 생성(대화·영작 세트)은 Flash 먼저. 생각(thinking) 토큰은 꺼서 지연을 줄임
 const FAST = ["gemini-flash-lite-latest", "gemini-flash-latest"];   // 짧은 작업(단어·변환·교정): Flash-Lite 먼저(빠르고 쌈)
 const SLOW = ["gemini-4-hydrogen", "gemini-flash-latest", "gemini-flash-lite-latest"];   // 긴 생성·해설(대화·영작·피드백): Gemini 4 Hydrogen 먼저, 막히면 Flash
-const FAST_TASKS = new Set(["word", "gloss", "naturalize", "correct", "drill", "review_add", "roleplay", "rp_translate"]);
+const FAST_TASKS = new Set(["word", "gloss", "correct", "drill", "review_add", "roleplay", "rp_translate"]);
 const AI_PER_CODE_PER_DAY = 80;   // 코드 하나가 하루에 쓸 수 있는 AI 호출
 const AI_TOTAL_PER_DAY = 400;     // 앱 전체 하루 상한 (무료 등급 보호)
 const MAX_STATE_BYTES = 900_000;
@@ -178,10 +178,6 @@ Level: ${level || "intermediate"}. Each line 6-18 words, natural tiki-taka with 
 "place": the ONE id where this scene is set (used to draw the background): cafe, clinic (GP/hospital/dentist), pharmacy, checkout (any shop), bank (bank/post office/council), salon, garage (car/WoF), library, pool (sports/swimming), daycare, gate (school gate, other parents), classroom (teacher), schooloffice, lounge (home viewing, agent visiting), bathroom (phone call about a home repair), homecall (any other phone call), street (neighbour outside), backyard (BBQ/party/visit), kitchen (work kitchen small talk), meeting (work meeting/interview).
 JSON: {"title":"short Korean title","setting":"one-line Korean description","place":"cafe","roles":{"A":"Korean role name","B":"Korean role name"},
 "lines":[{"sp":"A","en":"...","ko":"natural Korean translation","key":"the most useful phrase copied exactly from en","keyKo":"Korean meaning/usage of the key phrase","tip":"optional short Korean note on culture or nuance, or empty"}]}`,
-
-  naturalize: ({ text }) => `The learner wrote this (Korean or awkward English): "${text}".
-Give how a native speaker would naturally SAY it in conversation.
-JSON: {"best":"most natural spoken version","casual":"more casual/Kiwi version","polite":"more polite version","ko":"Korean meaning","notes":["short Korean notes on key choices (max 3)"],"key":"most useful phrase from best","keyKo":"its Korean meaning"}`,
 
   // 문장 체크(askNative 전용). "read"로 뜻을 먼저 적게 해야 '내일 회의를 미루다'를 '내일로 미루다'로 읽는 일이 줄어듦
   native: ({ text }) => { const rows = sayRows(text); return `A Korean adult learner typed the numbered sentence(s) below and wants to know how a native speaker would say each one. Your answer is saved as a flashcard and learned by heart, so it must be right.
@@ -386,7 +382,6 @@ function stripHan(v) {
 const VALID = {
   word: (r) => r && typeof r.ko === "string" && r.ko,
   gloss: (r) => r && typeof r.ko === "string" && /[가-힣]/.test(r.ko) && r.ko.length < 80,
-  naturalize: (r) => r && typeof r.best === "string" && r.best,
   correct: (r) => r && typeof r.score === "number",
   roleplay: (r) => r && typeof r.reply === "string" && r.reply.trim(),
   rp_check: (r) => r && typeof r.grammar === "boolean" && typeof r.better === "string" && r.better.trim() && Array.isArray(r.errors),

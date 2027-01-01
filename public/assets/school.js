@@ -611,5 +611,5 @@ function infoSheet() {
     <h3>알아 두세요</h3><p>원어민은 여기 있는 표현보다 훨씬 많은 단어를 알아요. 졸업과 수료는 그 단계에서 자주 쓰는 표현을 알아듣고 바로 말할 수 있다는 뜻이에요. 셈에 쓴 기록은 대부분 미국 영어예요. <span class="sc-nz">NZ</span> 표시는 뉴질랜드에서 흔한 쓰임을 설명에 따로 적은 것으로, 센 결과가 아니에요.</p>
     <p class="small muted">센 자료: AO-CHILDES, Switchboard, Santa Barbara Corpus, AMI Meeting Corpus, 시트콤 대본(Friends, Seinfeld), Overheard in New York, 공개된 팟캐스트 녹취록</p></div>`);
 }
-return { init: (app) => { A = app; }, items, mark, next, judge, filled, how, PH, ask, reveal, gramOrder, gramGrade, home, view, gname, stat, cur: () => cur(), leave: () => { hush(); focusOn(false); }, strip, stripDone, _: { choices, examQs, gradQs, placeQs, lessonQs, V: () => V } };
+return { init: (app) => { A = app; }, items, mark, next, judge, filled, how, PH, ask, reveal, gramOrder, gramGrade, home, view, gname, stat, cur: () => cur(), leave: () => { hush(); focusOn(false); }, busy: () => !!V.run, strip, stripDone, _: { choices, examQs, gradQs, placeQs, lessonQs, V: () => V } };
 })();

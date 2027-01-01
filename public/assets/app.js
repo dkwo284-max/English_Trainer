@@ -56,10 +56,13 @@ function fix(s) {
 function setDot(cls, title) { const d = $("#syncDot"); d.className = "dot " + (cls || ""); d.title = title || ""; }
 
 async function api(path, opt = {}) {
-  const r = await fetch(path, { ...opt, headers: { "content-type": "application/json", "x-code": CODE, ...(opt.headers || {}) } });
-  let data = {};
-  try { data = await r.json(); } catch {}
-  return { status: r.status, ok: r.ok, data };
+  UP.calls++;   // 답을 기다리는 중에는 새 버전으로 바꾸지 않음
+  try {
+    const r = await fetch(path, { ...opt, headers: { "content-type": "application/json", "x-code": CODE, ...(opt.headers || {}) } });
+    let data = {};
+    try { data = await r.json(); } catch {}
+    return { status: r.status, ok: r.ok, data };
+  } finally { UP.calls--; }
 }
 
 function mergeStates(a, b) {
@@ -133,6 +136,60 @@ window.addEventListener("online", () => { if (dirty) push(); });
 // 오프라인 앱(홈 화면 설치): 서비스 워커 등록 + 설치 안내
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost"))
   addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+// 새 버전 자동 적용: 이 화면이 쓰는 파일의 버전 표시(ETag)를 서버와 견주어, 바뀌었으면 하던 일이 없을 때 스스로 새로 연다
+const UP = { base: null, sig: "", at: 0, touch: Date.now(), calls: 0, going: false }, UP_KEY = "et:up";
+const upFiles = () => [...document.querySelectorAll("script[src], link[rel=stylesheet]")].map((n) => n.src || n.href).filter((u) => u.startsWith(location.origin));
+const upTag = (r) => (r && r.ok && r.headers.get("etag") || "").replace(/^W\//, "");
+const upHead = (u) => fetch(u, { method: "HEAD", cache: "no-store" }).then(upTag);
+/** 지금 열려 있는 파일의 버전. 느려서 저장본으로 열렸을 수도 있어 저장본의 표시를 먼저 봄 */
+async function upBase() {
+  const m = {};
+  await Promise.all(upFiles().map(async (u) => { let t = ""; try { t = navigator.serviceWorker?.controller ? upTag(await caches.match(u)) : ""; } catch {} m[u] = t || (await upHead(u).catch(() => "")); }));
+  if (Object.values(m).some(Boolean)) UP.base = m;
+}
+async function upCheck() {
+  if (UP.sig || Date.now() - UP.at < 60000 || navigator.onLine === false) return;
+  UP.at = Date.now();
+  if (!UP.base) return upBase();
+  try {
+    const us = Object.keys(UP.base).filter((u) => UP.base[u]), now = await Promise.all(us.map(upHead));
+    if (now.some((t) => !t) || us.every((u, i) => now[i] === UP.base[u])) return;
+    const sig = now.join(), last = upLast();   // 새로 열어도 안 바뀌는 때(느린 인터넷 등) 되풀이하지 않게: 같은 버전은 10분에 한 번, 세 번까지
+    if (last?.sig === sig && (last.n >= 3 || Date.now() - last.at < 600000)) return;
+    UP.sig = sig;
+  } catch {}
+}
+function upLast() { try { return JSON.parse(sessionStorage.getItem(UP_KEY) || "null"); } catch { return null; } }
+/** 새로 열어도 잃을 것이 없는 때인지. moved: 방금 탭을 옮긴 때(어차피 화면이 새로 그려짐) */
+function upSafe(moved) {
+  if (!S || UP.calls || saving || !$("#sheet").hidden || document.documentElement.classList.contains("gm-on") || monoRun || window.speechSynthesis?.speaking || school((s) => s.busy())) return false;
+  if (!moved && (!["home", "vault"].includes(TAB) || $("#view #qIn") || $("#rvAddOut")?.innerHTML)) return false;
+  return ![...document.querySelectorAll("#app textarea, #app input")].some((n) => n.value !== n.defaultValue && !/^(checkbox|radio|range)$/.test(n.type));
+}
+async function upApply(moved, t = UP.touch) {
+  const ok = () => UP.touch === t && document.visibilityState === "visible" && upSafe(moved);
+  if (!UP.sig || UP.going || !ok()) return;
+  UP.going = true;
+  try {
+    save(); await Promise.race([push(), new Promise((r) => setTimeout(r, 4000))]);   // 쓰다 만 영작처럼 잠깐 뒤에 저장하려던 것까지 올리고
+    if (dirty || !ok()) return;   // 못 올린 기록이 있거나 그사이 눌렀으면 다음에
+    const last = upLast();
+    sessionStorage.setItem(UP_KEY, JSON.stringify({ sig: UP.sig, n: last?.sig === UP.sig ? last.n + 1 : 1, at: Date.now(), back: 1, vm: vaultMode, y: Math.round(scrollY) }));
+    location.reload();
+  } catch {} finally { UP.going = false; }
+}
+/** 새 버전으로 바뀐 뒤 보던 자리로 */
+function upBack() {
+  const x = upLast(); if (!x?.back) return null;
+  try { sessionStorage.setItem(UP_KEY, JSON.stringify({ ...x, back: 0 })); } catch {}
+  return Date.now() - x.at < 60000 ? x : null;
+}
+for (const k of ["pointerdown", "keydown", "input"]) addEventListener(k, () => { UP.touch = Date.now(); }, true);
+if (location.protocol === "https:") {
+  addEventListener("load", () => setTimeout(upBase, 4000));
+  document.addEventListener("visibilitychange", async () => { if (document.visibilityState !== "visible") return; const t = UP.touch; await upCheck(); upApply(false, t); });   // 앱으로 돌아왔을 때
+  setInterval(async () => { if (document.visibilityState !== "visible") return; if (Date.now() - UP.at > 600000) await upCheck(); if (Date.now() - UP.touch > 30000) upApply(); }, 10000);   // 켜 둔 채로는 10분마다 확인하고, 30초 동안 손대지 않을 때만
+}
 let installPrompt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
 addEventListener("appinstalled", () => { installPrompt = null; toast("홈 화면에 설치했어요 📱"); });
@@ -189,7 +246,9 @@ async function login(code) {
   lsSet("et:s:" + CODE, JSON.stringify(S));
   $("#login").hidden = true; $("#app").hidden = false;
   $("#codeLabel").textContent = maskCode(CODE);
+  const was = upBack(); if (was?.vm) vaultMode = was.vm;
   go(location.hash.slice(1) || "home");
+  if (was) { scrollTo(0, was.y || 0); toast("새 버전으로 바뀌었어요"); }
   if (S.words.some((w) => !w.ko) || S.wrong.some((w) => (!w.del && !w.mastered && !hasKo(w)) || koRough(w))) fillSoon(4000);   // 뜻 없이·말한 그대로 담긴 것 고치기
   takePendingAdd();
   { let iv = null; try { iv = JSON.parse(sessionStorage.getItem("et:pendingInterview") || "null"); sessionStorage.removeItem("et:pendingInterview"); } catch {}
@@ -1354,8 +1413,8 @@ async function toWav16k(blob) {
 }
 async function transcribe(blob, kind = "") {
   const wav = await toWav16k(blob);
-  const r = await fetch("/api/stt", { method: "POST", headers: { "content-type": "audio/wav", "x-code": CODE, ...(kind ? { "x-kind": kind } : {}) }, body: wav });
-  let d = {}; try { d = await r.json(); } catch {}
+  let r, d = {}; UP.calls++;
+  try { r = await fetch("/api/stt", { method: "POST", headers: { "content-type": "audio/wav", "x-code": CODE, ...(kind ? { "x-kind": kind } : {}) }, body: wav }); try { d = await r.json(); } catch {} } finally { UP.calls--; }
   if (!r.ok) { const e = new Error(d.error || "받아쓰기 실패"); e.status = r.status; throw e; }
   return d;
 }
@@ -2017,6 +2076,7 @@ function go(tab) {
   if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
   render();
   window.scrollTo(0, 0);
+  if (UP.sig) setTimeout(upApply, 50, true);
 }
 function dueBadge() { const n = dueItems().length + wordItems().length, b = $("#dueBadge"); b.hidden = !n; b.textContent = n; }   // 오늘 복습할 문장 + 단어
 function render() {

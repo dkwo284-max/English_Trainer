@@ -405,8 +405,8 @@ function askTiles(s, ln) {
     R.innerHTML = mix.map((x) => (put.includes(x) ? tile(x, "gap") : tile(x, want === x.t && !lit ? ((lit = true), "glow") : ""))).join("");
   };
   const check = () => {
-    const bad = put.findIndex((x, i) => x.t !== ans[i]);
-    if (bad < 0) { lock = true; B.classList.add("ok"); R.hidden = true; right(s, ln); return; }
+    const bad = put.findIndex((x, i) => x.t !== ans[i]), all = put.map((x) => x.t).join(" ");   // all: 순서를 바꿔 놓았어도 맞는 문장이면 통과
+    if (bad < 0 || A.orders(ln.en).some((t) => A.similarity(t, all) === 100)) { lock = true; B.classList.add("ok"); R.hidden = true; right(s, ln); return; }
     lock = true; fails++; missLine(s, put.map((x) => x.t).join(" ")); huh(); draw(bad); const g = G;
     noteBox(`${bad ? `앞에서 <b lang="en">${esc(put.slice(0, bad).map((x) => x.t).join(" "))}</b>까지 맞아요. ` : ""}빨간 조각부터 다시 놓아 보세요.${fails > 1 ? " 노란 조각이 힌트예요." : ""}`, "no");
     setTimeout(() => { if (G !== g || !B.isConnected) return; put.length = bad; lock = false; draw(); }, 1000);

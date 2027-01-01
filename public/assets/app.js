@@ -472,6 +472,67 @@ function similarity(a, b) {
     m[i][j] = sameTok(x[i - 1], y[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
   return Math.round((m[x.length][y.length] / Math.max(x.length, y.length)) * 100);
 }
+// ── 순서만 바꾼 문장 ─────────────────────────────────────
+/** 낱말은 그대로 두고 자리만 바꿔도 맞는 문장들(모범 답안은 빼고). 쓴 문장이 이 가운데 하나와 같으면 정답으로 봄
+ *  ① 절(If A, B ↔ B if A) ② 때(Yesterday A ↔ A yesterday) ③ 곁들인 말(Actually·please·Mum) ④ 구동사(turn off the light ↔ turn the light off) ⑤ 부사(I usually A ↔ Usually, I A) */
+const orders = (() => {
+  const re = (s, f = "i") => new RegExp(s, f), n = (t) => t.trim().split(/\s+/).length;
+  const SUB = "(?:right |just |ever |straight )?(?:even though|even if|as soon as|as long as|by the time|in case|every time|each time|now that|whenever|although|though|because|unless|until|till|while|when|once|since|after|before|if)";
+  const UNIT = "(?:second|minute|hour|day|night|week|weekend|month|year|morning|afternoon|evening|summer|winter|spring|autumn|time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)s?", HOW = "(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|\\d+|a few|a couple of|several)";
+  const TIME = `(?:(?:yesterday|tomorrow|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)days?)(?: (?:morning|afternoon|evening|night))?|today|tonight|nowadays|these days|right now|now|one day|someday|sometimes|recently|lately|eventually|(?:last|next|this|every) (?:other |single )?${UNIT}|(?:at|on|over) (?:the )?weekends?|in the (?:morning|afternoon|evening|end|meantime)|at (?:night|noon|midnight|lunchtime|first|the moment|the (?:last minute|end of the (?:day|week|month|year))|(?:\\d+(?::\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (?:am|pm|o'clock|thirty))?)|in (?:${HOW} ${UNIT}|\\d{4}|spring|summer|autumn|winter)|${HOW} ${UNIT} ago|for (?:${HOW} ${UNIT}|ages|years)|all (?:day|night|morning|week)(?: long)?|(?:once|twice|three times) a ${UNIT})`;
+  const DET = "(?:the|an?|my|your|his|her|our|their|this|that|these|those|some|any|all)", AUX = "(?:(?:am|is|are|was|were|have|has|had|will|would|can|could|should|do|does|did)(?:n['’]t)?|can['’]t|won['’]t|cannot)", ADV = "(?:usually|sometimes|normally|often|generally|occasionally|actually|honestly|finally|recently|eventually|currently|suddenly)";
+  const ASIDE = "(?:actually|honestly|hopefully|unfortunately|luckily|apparently|personally|basically|technically|seriously|sorry|by the way|to be (?:honest|fair)|in (?:my (?:opinion|view)|fact|general|theory|hindsight|retrospect|a way|other words|that case|most cases)|from \\w+ point of view|for (?:example|instance|some reason|the most part|what it's worth)|between you and me|believe it or not|as far as i know|as usual|of course|at least|on average|mum|mom|mummy|dad|daddy|grandma|grandpa|mate|guys|everyone|honey|sweetie|sweetheart)";
+  // 이 말 뒤의 if·when 은 '~인지'이거나 앞말과 한 덩어리라서 앞으로 옮기면 뜻이 달라짐
+  const STUCK = /(?:\b(?:know|knows|knew|known|wonder(?:s|ed|ing)?|ask(?:s|ed|ing)?(?: \w+)?|see|sure|certain|remember(?:s|ed)?|forgot|forget|check(?:ed)?|out|matters?|minds?|cares?|decided?|idea|guess|says?|said|understand|depends on|(?:love|hate|like)s? it|what|as|like|not|and|or|but|than|so|even|just|partly|mainly|is|are|was|were|am|be|been|an?|the|every|at|for|of|about|to|with|from|by|into|all|worth|long|little|look(?:s|ed|ing)?|takes?|took|named|go(?:es|ing)?|went|run|ran|soon|shortly|days?|times?|moment|years?|night|week|point|age)|['’](?:s|re|m))$/i;
+  const LOOSE = /\b(?:is|are|was|were|am|be|been|how|what|about|for|to|until|till|by|from|since|before|after|of|than|like|with|on|in|at|the|spend|spent|love|hate|enjoy|miss|mean|remember|not|and|or)$|['’](?:s|re|m)$/i;   // 바로 뒤의 때가 목적어·보어인 자리
+  const SUBJ = /^(?:I|you|he|she|it|we|they|there|the|an?|my|your|his|her|our|their|this|that|these|those|someone|everyone|nobody|people|let['’]s)\b/i, FRAG = /^(?:no|not|yes|yeah|ok|okay|thanks|sure|and|but|so|or|to|on my way|on and off)\b/i;
+  /** 문장 속에 문장이 또 있나(He told me he'd call …). 있으면 뒤의 말이 어느 쪽 것인지 알 수 없어 옮기지 않음 */
+  const nested = (a) => { const t = a.replace(/^I (?:think|reckon|guess) /i, "").replace(re(`^(?:\\S+ ){0,3}?${AUX} (?:I|you|he|she|it|we|they) `), ""); return /\S\s(?:.*\s)?(?:I|he|she|we|they)(?:\s|['’])/i.test(t) || /\b(?:believe|think|thought|knew|know|says?|said|hope|afraid|sure|glad|told|heard|means?|wish)(?: \w+)? (?:that )?(?:you|it|the|my|your|there)\b/i.test(t); };
+  // 떼었다 붙일 수 있는 구동사: 뒤에 오는 말: 동사들
+  const PV = Object.fromEntries("up:pick put set clean tidy wash fill give bring take call wake warm heat hang look make mess mix pack roll screw sum tear use wrap zip back blow break chop cheer do draw dig eat fix hold lock open ring save speed split start stir tie top turn type write cut fire light cover lift pull clear|off:turn switch take drop put call cut pay lay pull shut send show tell wash wipe break cross dry kick let set shake start write brush close finish|out:take put find figure sort throw fill pick point print rule check try cut let work hand give hang lay leave carry blow cross kick knock lock pull read roll send clean clear bring help map pass plan rent rinse share shut spell spread stretch test wash wipe write eat draw empty flesh|on:turn switch put try take bring pass|down:turn put take write cut shut break bring burn calm close jot knock let mark narrow note play pull scale slow tear track water wipe lay hold hunt pin|away:put throw give take pack clear send file store lock scare wash wipe hide|back:put give take bring call send pay hold push cut get hand move pull win text ring read|over:hand bring take knock think talk turn send flick win invite move|in:hand turn plug fill bring let take trade send type call put book".split("|").map((l) => { const [p, v] = l.split(":"); return [p, new Set(v.split(" "))]; }));
+  const pairs = (v, p) => { v = v.toLowerCase(); return [v, v.replace(/(.)\1(?:ed|ing)$/, "$1"), v.replace(/(?:ed|ing|s)$/, ""), v.replace(/(?:ed|ing|es)$/, "e"), v.replace(/ies$|ied$/, "y"), { took: "take", taken: "take", threw: "throw", thrown: "throw", gave: "give", given: "give", brought: "bring", wrote: "write", written: "write", found: "find", woke: "wake", broke: "break", made: "make", paid: "pay", sent: "send", told: "tell", hung: "hang", held: "hold", laid: "lay", got: "get", blew: "blow", tore: "tear", thought: "think", did: "do", ate: "eat", drew: "draw", won: "win", taking: "take" }[v]].some((b) => PV[p.toLowerCase()].has(b)); };
+  const LATE = "(?:today|tonight|tomorrow|yesterday|overnight|now|then|again|first|please|yet|already|later|soon|early|inside|outside|upstairs|downstairs|home|here|there|\\w+ly)";
+  const PART = `(${Object.keys(PV).join("|")})`, NP = `(${DET} (?!(?:few|little|bit|lot|step|${UNIT})\\b)[\\w'’-]+(?: (?!(?:${Object.keys(PV).join("|")}|for|to|at|from|with|by|and|upside|${SUB}|${LATE})\\b)[\\w'’-]+){0,2}?|[A-Z][a-z]+)`, EDGE = `(?=$|,| (?:${SUB}|${TIME}|${LATE}|at|for|to|from|with|by|a (?:bit|little)|and|or|so|but|then)\\b)`;
+  const pvA = re(`\\b([a-z]+) ${PART} ${NP}${EDGE}`, ""), pvB = re(`\\b([a-z]+) ${NP} ${PART}${EDGE}`, ""), pvC = re(`^([A-Z][a-z]+) ${PART} ${NP}${EDGE}`, ""), pvD = re(`^([A-Z][a-z]+) ${NP} ${PART}${EDGE}`, "");
+  const NAME = /^(?:I\b|[A-Z]{2}|(?:Mum|Mom|Mummy|Dad|Daddy|Nana|Grand(?:ma|pa)|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)days?|January|February|March|April|June|July|August|September|October|November|December|Christmas|Easter|Kiwis?|Māori|Korean?s?|English|New Zealand|Auckland|Wellington|Seoul|Sydney|Leo|Mia|Max|Sam|Sami|Ella|Lily|Liam|Josh|Ruby|Zoe|Ethan|Priya|Tama|Jin|Yuna|Minji|Fiona|Daniel|Lucas|Helen|Emma|Sarah|Tom|Kim|Lucky|Crabby|Ping|Pamol)\b)/;
+  const up = (t) => t.replace(/[a-z]/i, (c) => c.toUpperCase()), low = (t) => (NAME.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+  /** 문장 하나(마침표 뺀 것)에서 자리를 한 번 바꾼 것들 */
+  const once = (s, ask) => {
+    const out = []; let m; if (FRAG.test(s)) return out;
+    // ① 앞의 절 → 뒤로. 앞 절의 주어가 이름인데 뒤에서 he·she 로 받으면, 바꿨을 때 누구인지 달라져서 뺌
+    if ((m = re(`^(${SUB} [^,]+), (?:then )?([^,]+)$`).exec(s)) && n(m[2]) > 1 && !FRAG.test(m[2]) && (!/\b(?:he|she|it|they|him|her|them|his|their)\b/i.test(m[2]) || /^(?:\w+ )*?(?:if|when|whenever|though|although|because|unless|until|till|while|once|since|after|before|as|time|case|that) (?:I|you|he|she|it|we|they|there|this|that|\w+ing)\b/i.test(m[1]))) out.push(m[2] + " " + low(m[1]));
+    //    뒤의 절 → 앞으로 (접속사가 여럿이면 마지막 것)
+    const at = [...s.matchAll(re(`\\s(${SUB})\\s(?=\\S)`, "gi"))].pop();
+    if (at) { const a = s.slice(0, at.index).replace(/,$/, ""), b = s.slice(at.index + 1); if (n(a) > 1 && !/,/.test(a + b) && !/\bonly\b/i.test(a) && !re(`^${SUB}\\b`).test(a) && !/^(?:right |just )?(?:after|before) (?:me|you|him|her|us|them|all|\w+sel(?:f|ves))$/i.test(b) && (/\blet \w+ know$/i.test(a) || (!STUCK.test(a) && !nested(a)))) out.push(b + ", " + low(a)); }
+    // ② 때를 나타내는 말: 앞 ↔ 뒤, 나란히 있는 두 말끼리
+    if ((m = re(`^(${TIME})(,?) ([^,]+)$`).exec(s)) && n(m[3]) > 1 && (m[2] || (SUBJ.test(m[3]) && !/^now that/i.test(s)))) out.push(m[3] + " " + low(m[1]));
+    if ((m = re(`^([^,]+?) (${TIME})(?: (${TIME}))?$`).exec(s)) && n(m[1]) > 1) {
+      const [, a, t1, t2] = m, free = !LOOSE.test(a) && !nested(a) && !re(`\\s${SUB}\\s`).test(a), front = (t) => free && !ask && SUBJ.test(a) && !(/n['’]t\b|\b(?:not|never|no|cannot|hardly)\b/i.test(a) && /^(?:every|all|once|twice|three)/i.test(t));
+      if (t2) { if (free) out.push(a + " " + t2 + " " + t1); if (front(t2)) out.push(t2 + ", " + low(a) + " " + t1); if (front(t1) && /^at /i.test(t1) !== /^at /i.test(t2)) out.push(t1 + " " + t2 + ", " + low(a)); } else if (front(t1)) out.push(t1 + ", " + low(a));
+    }
+    const PP = `(?:for|at) (?:${DET} )?(?!(?:${DET}|it|me|you|him|us|them|last)\\b)[\\w'’-]+`;   // meet Sarah for lunch tomorrow ↔ tomorrow for lunch. 그 밖의 곳(to·in·from)은 때가 뒤에 와야 자연스러움
+    for (const [x, y] of [[PP, TIME], [TIME, PP]]) if ((m = re(`^([^,]+?) (${x}) (${y})$`).exec(s)) && (n(m[1]) > 2 || /\b(?:me|you|him|her|us|them|it)$/i.test(m[1])) && !LOOSE.test(m[1]) && !nested(m[1]) && !re(`^${TIME}$`).test(m[2] === m[3] ? "" : x === PP ? m[2] : m[3])) out.push(`${m[1]} ${m[3]} ${m[2]}`);
+    // ③ 쉼표로 곁들인 말: 앞 ↔ 뒤, please 의 세 자리
+    if ((m = re(`^(${ASIDE}|(?:in|at|on|during|with|without|despite|instead of|because of|from|by) [^,]+), ([^,]+)$`).exec(s)) && n(m[2]) > 1 && !FRAG.test(m[2])) out.push(m[2] + (re(`^${ASIDE}$`).test(m[1]) ? ", " : " ") + low(m[1]));
+    if ((m = re(`^([^,]+), (${ASIDE}|(?!I$|\\w+day$)[A-Z][a-z]+)$`, "").exec(s) || re(`^([^,]+), (${ASIDE})$`).exec(s) || /^([^,]+) (actually|honestly|by the way|of course|as usual|for example|for instance|unfortunately|hopefully)$/i.exec(s)) && n(m[1]) > 1 && !/^please$/i.test(m[2]) && !re(`^${SUB}\\b`).test(m[1])) out.push(m[2] + ", " + low(m[1]));
+    if ((m = /^((?:can|could|would|will|may) (?:I|you|we)) please ([^,]+)$/i.exec(s) || /^please,? ([^,]+)$/i.exec(s) || /^([^,]+),? please$/i.exec(s))) {
+      const c = m[2] ? m[1] + " " + m[2] : m[1], q = /^((?:can|could|would|will|may) (?:I|you|we)) (.+)$/i.exec(c);
+      if (q) out.push(c + ", please", "Please " + low(c), `${q[1]} please ${q[2]}`); else if (n(c) > 1 && !SUBJ.test(c) && !/^(?:one|two|three|four|just|more|some)\b/i.test(c)) out.push(c + ", please", "Please " + low(c));
+    }
+    // ④ 구동사: 목적어가 대명사가 아닐 때만(turn it off 는 그대로)
+    const noun = (i) => re(`\\b(?:takes?|took|taking|${DET}) $`).test(s.slice(0, i));   // take turns on the swing 의 turns 는 동사가 아님
+    for (const r of [pvA, pvC]) if ((m = r.exec(s)) && pairs(m[1], m[2]) && !noun(m.index)) out.push(s.slice(0, m.index) + `${m[1]} ${m[3]} ${m[2]}` + s.slice(m.index + m[0].length));
+    for (const r of [pvB, pvD]) if ((m = r.exec(s)) && pairs(m[1], m[3]) && !noun(m.index)) out.push(s.slice(0, m.index) + `${m[1]} ${m[3]} ${m[2]}` + s.slice(m.index + m[0].length));
+    // ⑤ 빈도·태도 부사: 주어 뒤 ↔ 문장 앞, already 는 뒤로도
+    if (!ask && (m = re(`^((?:I|you|he|she|it|we|they|${DET} \\w+)(?:['’]\\w+)?(?: ${AUX})?) (${ADV}) (.+)$`).exec(s))) out.push(m[2] + ", " + low(m[1]) + " " + m[3]);
+    if ((m = re(`^(${ADV}),? ((?:I|you|he|she|it|we|they)(?:['’]\\w+| (?:(?:am|is|are|was|were|will|would|can|could|should)(?:n['’]t)?|can['’]t|won['’]t|(?:do|does|did)n['’]t|(?:have|has|had)(?= (?:been|\\w+(?:ed|en))\\b)))?) (.+)$`).exec(s))) out.push(`${m[2]} ${low(m[1])} ${m[3]}`);
+    if ((m = /^((?:\S+ ){1,4})already (\S+ )([^,]+)$/i.exec(s)) && !re(`\\s${SUB}\\s`).test(s)) out.push(m[1] + m[2] + m[3] + " already"); else if ((m = re(`^((?:\\S+ ){0,2}(?:['’\\w]+['’](?:ve|s|d)|have|has|had)) ([^,]+) already$`).exec(s))) out.push(m[1] + " already " + m[2]);
+    return out;
+  };
+  const step = (all) => { const parts = /\b(?:Mr|Mrs|Ms|Dr|St|a\.m|p\.m|e\.g|etc)\.|\d\.\d/i.test(all) ? [all] : all.match(/[^.!?…]+(?:[.!?…]+["”’)]*\s*|$)/g) || [];
+    return parts.flatMap((p, k) => { const [, pre, s, end] = /^(["“‘(]*)([\s\S]*?)([.!?…]*["”’)]*\s*)$/.exec(p); return once(s, end.includes("?")).map((t) => parts.slice(0, k).join("") + pre + up(t) + end + parts.slice(k + 1).join("")); }); };
+  return (en) => { const s0 = String(en).trim(), got = new Set([s0]); let now = [s0]; if (/[/|]/.test(s0)) return []; for (let d = 0; d < 2; d++) now = now.flatMap(step).filter((t) => got.size < 60 && !got.has(t) && got.add(t)); got.delete(s0); return [...got]; };
+})();
 
 // ── AI ──────────────────────────────────────────────────
 // ── AI 호출: 같은 질문은 기기에 저장해 둔 답을 바로 쓰고(한도 절약), 연결이 끊기거나 서버가 잠깐 바쁘면 자동으로 다시 시도 ──
@@ -514,8 +575,8 @@ async function ai(task, payload, opt = {}) {
 }
 
 // "다른 표현이지만 맞게 썼어요": 타이핑한 문장은 AI 가 고칠 데 없이 맞다고 할 때만 통과 (철자·전치사까지 그대로 봄)
-async function aiAccept(ko, answer, mine, target = "") {
-  const r = await ai("correct", { ko, answer, mine, target, strict: true }), fix = r.corrected || mine;
+async function aiAccept(ko, answer, mine, target = "", auto = false) {   // auto: 앱이 스스로 물어본 것이라 한 번만, 알림 없이, 12초까지만 기다림
+  const ask = ai("correct", { ko, answer, mine, target, strict: true }, { quiet: auto }), r = await (auto ? Promise.race([ask, sleep(12000).then(() => { throw new Error("AI 답이 늦어요"); })]) : ask), fix = r.corrected || mine;
   return { ok: !!r.ok && similarity(fix, mine) >= 100, fix, why: r.why && !looksBroken(r.why) ? r.why : "" };
 }
 
@@ -1075,7 +1136,7 @@ const looksBroken = (t) => typeof t === "string" && (((t.match(/[\u3131-\u318E\u
 function answerPairs(it, mine, r) {
   const rows = [], model = it.en, nat = r.offline || !r.natural || looksBroken(r.natural) ? model : r.natural, m = r.fixed ? fixMarks(mine, r.fixed) : null;
   const add = (name, en, html, btn = "") => { const x = rows.find((y) => norm(y.en) === norm(en)); if (x) { x.name += " · " + name; x.btn = x.btn || btn; } else rows.push({ name, en, html, btn }); };
-  const plain = (en) => { const d = mine && !r.fixed ? fixMarks(mine, en) : null; return d && !d.much && d.edits.length ? `<span class="en fx-alt" data-en="${esc(en)}" data-ko="${esc(it.ko || "")}">${d.fix}</span>` : `<span class="en">${tappable(en, "", it.ko)}</span>`; };
+  const plain = (en) => { const d = mine && !r.fixed && !r.swap ? fixMarks(mine, en) : null; return d && !d.much && d.edits.length ? `<span class="en fx-alt" data-en="${esc(en)}" data-ko="${esc(it.ko || "")}">${d.fix}</span>` : `<span class="en">${tappable(en, "", it.ko)}</span>`; };
   if (mine && similarity(mine, model) < 100) add("내가 쓴 문장", mine, `<span class="en fx-old" data-en="${esc(r.fixed || (r.offline ? model : mine))}" data-ko="${esc(it.ko || "")}">${m ? m.old : wrapWords(mine)}</span>`);
   if (m) add(m.much ? "고친 문장 (거의 새로 썼어요)" : "고친 문장", r.fixed, `<span class="en fx-new" data-en="${esc(r.fixed)}" data-ko="${esc(it.ko || "")}">${m.fix}</span>`, rvBtn(r.fixed, it.ko));
   if (nat !== model) add("원어민이라면", nat, plain(nat));
@@ -1135,8 +1196,8 @@ function quiz(box, items, opts = {}) {
       ["#qGo", "#qMic", "#qSkip"].forEach((s) => ($(s, box).disabled = true));
       let r = null;
       if (!skipped) {
-        const sim = similarity(mine, it.en);
-        if (sim === 100) r = { score: 100, ok: true, corrected: mine, natural: it.en, why: "정답과 같아요!" };
+        const sim = similarity(mine, it.en), swap = sim < 100 && orders(it.en).some((t) => similarity(mine, t) === 100);
+        if (sim === 100 || swap) r = { score: 100, ok: true, swap, corrected: mine, natural: it.en, why: swap ? "모범 답안과 순서만 다른 문장이에요. 이것도 맞아요!" : "정답과 같아요!" };
         else {
           res.innerHTML = `<div class="result"><span class="spinner"></span> AI 코치가 확인 중…</div>`;
           try { r = await ai("correct", { ko: it.ko, answer: it.en, mine, target: opts.target || "", context: ctx ? items.slice(0, i).map((p) => `${p.sp || ""}: ${p.en}`).join("\n") : "" }); }
@@ -1323,8 +1384,15 @@ function autoStop(rec, out, maxMs) {
     out.querySelector("[data-recstop]").onclick = () => finish(true);
   });
 }
-/** 목표 문장 단어마다 맞음/빠짐 표시 */
+/** 목표 문장 단어마다 맞음/빠짐 표시. 순서만 바꾼 문장(orders)에 더 가까우면 그 문장으로 채점함(swap) */
 function wordDiff(target, heard, typed = false) {
+  const first = diffWith(target, heard, typed); if (first.hit === 1) return first;
+  const best = orders(target).map((t) => diffWith(t, heard, typed)).reduce((a, b) => (b.hit > a.hit ? b : a), first);
+  return best !== first && best.hit >= 0.6 ? { ...best, swap: true } : first;
+}
+/** 빠진 말과 더 들어간 말이 똑같음 = 낱말은 다 맞고 순서만 다름 */
+const justMoved = (miss, extra) => { const left = [...extra]; return miss.length > 0 && miss.length === extra.length && miss.every((w) => { const i = left.findIndex((h) => sameTok(w, h)); return i >= 0 && left.splice(i, 1); }); };
+function diffWith(target, heard, typed) {
   const words = String(target).split(/\s+/).filter(Boolean);
   const ref = wordToks(words);
   const hyp = toks(heard), R = ref.length, H = hyp.length;
@@ -1332,13 +1400,13 @@ function wordDiff(target, heard, typed = false) {
   for (let i = 1; i <= R; i++) for (let j = 1; j <= H; j++) m[i][j] = editOk(ref[i - 1].t, hyp[j - 1]) ? m[i - 1][j - 1] + 1 : Math.max(m[i - 1][j], m[i][j - 1]);
   const ok = new Set(), used = new Set(); for (let i = R, j = H; i && j;) { if (editOk(ref[i - 1].t, hyp[j - 1]) && m[i][j] === m[i - 1][j - 1] + 1) { ok.add(i - 1); used.add(j - 1); i--; j--; } else if (m[i - 1][j] >= m[i][j - 1]) i--; else j--; }
   const wordOk = words.map((_, wi) => ref.filter((r) => r.wi === wi).every((r) => ok.has(ref.indexOf(r))));
-  let score = R ? Math.round((m[R][H] / Math.max(R, H)) * 100) : 0;
-  const miss = ref.filter((_, k) => !ok.has(k)).map((r) => r.t), extra = hyp.filter((_, k) => !used.has(k));
+  const hit = R ? m[R][H] / Math.max(R, H) : 0; let score = Math.round(hit * 100);
+  const miss = ref.filter((_, k) => !ok.has(k)).map((r) => r.t), extra = hyp.filter((_, k) => !used.has(k)), moved = justMoved(miss, extra);
   // 타이핑은 모든 단어가 맞아야, 말하기는 시제·동사 형태가 맞아야 통과 (통과가 아니면 79% 를 넘지 않게)
-  const note = typed && (miss.length || extra.length) ? `타이핑은 모든 단어가 맞아야 통과예요${extra.length ? ` · 더 들어가거나 다른 말: ${extra.slice(0, 4).join(", ")}` : ""}` : slip(miss, extra) ? "시제나 동사 형태가 달라서 통과가 아니에요" : "";
+  const note = moved && (typed || slip(miss, extra)) ? "낱말은 다 맞았는데 순서가 달라요" : typed && (miss.length || extra.length) ? `타이핑은 모든 단어가 맞아야 통과예요${extra.length ? ` · 더 들어가거나 다른 말: ${extra.slice(0, 4).join(", ")}` : ""}` : slip(miss, extra) ? "시제나 동사 형태가 달라서 통과가 아니에요" : "";
   if (note) score = Math.min(score, 79);
   const html = words.map((w, wi) => `<span class="${wordOk[wi] ? "dw-ok" : "dw-miss"}">${wrapWords(w)}</span>`).join(" ");
-  return { score, note, target, html, missed: words.filter((_, wi) => !wordOk[wi]).map((w) => w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9'’]+$/g, "")).filter(Boolean) };
+  return { score, hit, moved, swap: false, note, target, html, missed: words.filter((_, wi) => !wordOk[wi]).map((w) => w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9'’]+$/g, "")).filter(Boolean) };
 }
 /** 내가 쓴 문장과 고친 문장에서 다른 말만 표시. old: 내 문장(고칠 말 del.dw-miss, 빠뜨린 자리 .dw-gap) · fix: 고친 문장(바뀐 말 ins.dw-miss)
  *  edits: [[내 말, 고친 말]] 한쪽이 비면 넣기·빼기 · much: 거의 새로 쓴 문장이라 칠하지 않음. 줄임말·대소문자·미국/영국 철자 차이는 표시하지 않음 */
@@ -1598,7 +1666,7 @@ function startRoleplay(sc, custom, o = {}) {
 }
 const log_ = (k) => log(k);
 
-const hearHtml = (r) => `<div class="dwords en"${r.target ? ` data-en="${esc(r.target)}"` : ""}>${r.html}</div><div class="small muted">${r.via === "타이핑" ? "내가 쓴 문장" : `들린 말(${r.via})`}: “${esc(r.text)}”${r.missed.length ? ` · 다시 들어 볼 단어: <b>${r.missed.slice(0, 4).map(esc).join(", ")}</b>` : ""}</div>${r.note ? `<div class="small" style="color:var(--bad)">${esc(r.note)}</div>` : ""}`;
+const hearHtml = (r) => { const typed = r.via === "타이핑"; return `<div class="dwords en"${r.target ? ` data-en="${esc(r.target)}"` : ""}>${r.html}</div><div class="small muted">${typed ? "내가 쓴 말" : `들린 말(${r.via})`}: “${esc(r.text)}”${r.missed.length ? ` · ${r.moved ? "자리가 다른 말" : typed ? "빠지거나 다른 말" : "다시 들어 볼 단어"}: <b>${r.missed.slice(0, 4).map(esc).join(", ")}</b>` : ""}</div>${r.swap && !r.moved ? `<div class="small muted">${r.score >= 80 ? `✓ 순서를 바꿔 ${typed ? "쓴" : "말한"} 것도 맞아요` : "순서는 바꿔도 괜찮아요" + (r.missed.length ? ". 빨간 말만 고쳐 보세요" : "")}</div>` : ""}${r.note ? `<div class="small" style="color:var(--bad)">${esc(r.note)}</div>` : ""}`; };
 
 // ── 원문 대조: 단어 정렬(LCS) ──
 const ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
@@ -1617,15 +1685,15 @@ const CONTR = [[/\bgonna\b/g, "going to"], [/\bwanna\b/g, "want to"], [/\bgotta\
 const ALT = { "'s": ["is", "has", "s"], "'d": ["would", "had", "d"] };
 const sameTok = (a, b) => a === b || spell(a) === spell(b) || !!(ALT[a]?.includes(b) || ALT[b]?.includes(a));
 // 불규칙 동사·복수형: "원형:다른 꼴". 같은 낱말의 다른 꼴(likes/liked, drive/drove)은 오타가 아니라 문법 오류
-const IRR = {}, PP = new Set("broken driven written spoken taken given eaten seen gone done known grown thrown flown shown chosen forgotten fallen risen ridden hidden woken frozen stolen shaken bitten worn torn sworn begun drunk sung swum rung".split(" "));
-"be:am is are was were been being|have:has had having|do:does did done|go:goes went gone|get:got gotten|make:made|take:took taken|come:came|see:saw seen|know:knew known|think:thought|give:gave given|find:found|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began begun|keep:kept|hold:held|write:wrote written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke spoken|lead:led|grow:grew grown|lose:lost|fall:fell fallen|send:sent|build:built|understand:understood|draw:drew drawn|break:broke broken|spend:spent|rise:rose risen|drive:drove driven|buy:bought|wear:wore worn|choose:chose chosen|eat:ate eaten|sleep:slept|teach:taught|catch:caught|fight:fought|sell:sold|win:won|forget:forgot forgotten|fly:flew flown|ride:rode ridden|swim:swam swum|sing:sang sung|drink:drank drunk|throw:threw thrown|blow:blew blown|hide:hid hidden|wake:woke woken|ring:rang rung|freeze:froze frozen|steal:stole stolen|shake:shook shaken|bite:bit bitten|hang:hung|stick:stuck|feed:fed|lend:lent|shoot:shot|say:said|lay:laid|forgive:forgave forgiven|tear:tore torn|swear:swore sworn|man:men|woman:women|child:children|foot:feet|tooth:teeth|person:people".split("|").forEach((g) => { const [base, forms] = g.split(":"); forms.split(" ").forEach((f) => (IRR[f] = base)); });
+const IRR = {}, PAST = new Set(), PP = new Set("broken driven written spoken taken given eaten seen gone done known grown thrown flown shown chosen forgotten fallen risen ridden hidden woken frozen stolen shaken bitten worn torn sworn begun drunk sung swum rung".split(" "));
+"be:am is are was were been being|have:has had having|do:does did done|go:goes went gone|get:got gotten|make:made|take:took taken|come:came|see:saw seen|know:knew known|think:thought|give:gave given|find:found|tell:told|become:became|leave:left|feel:felt|bring:brought|begin:began begun|keep:kept|hold:held|write:wrote written|stand:stood|hear:heard|mean:meant|meet:met|run:ran|pay:paid|sit:sat|speak:spoke spoken|lead:led|grow:grew grown|lose:lost|fall:fell fallen|send:sent|build:built|understand:understood|draw:drew drawn|break:broke broken|spend:spent|rise:rose risen|drive:drove driven|buy:bought|wear:wore worn|choose:chose chosen|eat:ate eaten|sleep:slept|teach:taught|catch:caught|fight:fought|sell:sold|win:won|forget:forgot forgotten|fly:flew flown|ride:rode ridden|swim:swam swum|sing:sang sung|drink:drank drunk|throw:threw thrown|blow:blew blown|hide:hid hidden|wake:woke woken|ring:rang rung|freeze:froze frozen|steal:stole stolen|shake:shook shaken|bite:bit bitten|hang:hung|stick:stuck|feed:fed|lend:lent|shoot:shot|say:said|lay:laid|forgive:forgave forgiven|tear:tore torn|swear:swore sworn|man:men|woman:women|child:children|foot:feet|tooth:teeth|person:people".split("|").forEach((g) => { const [base, forms] = g.split(":"); forms.split(" ").forEach((f) => (IRR[f] = base)); if (!/ |^(came|became|ran|men|women|children|feet|teeth|people)$/.test(forms)) PAST.add(forms); });   // PAST: 과거형과 과거분사가 같은 말(left, sold)
 const AUX = new Set("am is are was were be been being have has had do does did will would can could shall should may might must 's 'd".split(" "));
 const participle = (w) => PP.has(w) || (/..ed$/.test(w) && !/^(need|feed|bleed|speed|succeed|proceed|exceed|shed|embed)$/.test(w));
-// 's·'d 는 뒤에 오는 말로 is/has, would/had 를 정함. 둘 다 되는 자리(he's gone, I'd put)만 그대로 둠
-const apos = (list) => list.map((t, i) => { const n = list[i + 1]; if (!n) return t;
-  if (t === "'s") return /^(been|got|gotten|had)$/.test(n) ? "has" : participle(n) ? t : "is";
-  if (t === "'d") return /^(been|better|got)$/.test(n) || participle(n) ? "had" : /^(put|come|run|become|let|set|cut)$/.test(n) ? t : "would";
-  return t; });
+// 's·'d 는 뒤에 오는 말로 is/has, would/had 를 정함(사이의 never·just 같은 부사는 건너뜀). 둘 다 되는 자리(he's gone, it's sold, I'd put)만 그대로 둠
+const MID = /^(never|just|always|already|really|ever|also|only|even|still|finally|recently|probably|actually|honestly|usually|often|all|both|almost|nearly|not|completely|totally)$/, SAMEPP = /^(put|come|run|become|let|set|cut|hit|hurt|shut|cost|read|quit|split|spread|bet|beat)$/;
+const apos = (list) => list.map((t, i) => { if (t !== "'s" && t !== "'d") return t; let k = i + 1; while (MID.test(list[k] || "")) k++; const n = list[k] || list[i + 1]; if (!n) return t;
+  if (t === "'s") return /^(been|got|gotten|had|come|become|left|slept|won)$/.test(n) ? "has" : participle(n) || SAMEPP.test(n) || PAST.has(n) ? t : "is";
+  return /^(been|better|got|had)$/.test(n) || participle(n) || PAST.has(n) ? "had" : SAMEPP.test(n) ? t : "would"; });
 // 미국·영국 철자
 const VAR = { jewellery: "jewelry", grey: "gray", tyre: "tire", tyres: "tires", mum: "mom", okay: "ok", programme: "program", programmes: "programs", practise: "practice", practised: "practiced", licence: "license", defence: "defense", pyjamas: "pajamas", cosy: "cozy", kerb: "curb", ageing: "aging", judgement: "judgment", aeroplane: "airplane", cheque: "check", learnt: "learned", dreamt: "dreamed", burnt: "burned", spelt: "spelled", centred: "centered" };
 const spell = (w) => VAR[w] || w.replace(/^(col|fav|neighb|behavi|flav|hum|harb|lab|hon)our/, "$1or").replace(/^(cent|met|lit|theat|fib)re(s?)$/, "$1er$2")
@@ -2503,21 +2571,21 @@ function curSession(queueIn, title, endNote) {
     const { x, kind } = queue[i], q = curAsk(x);
     const typing = S.settings.curMode === "type", verb = typing ? "써" : "말해";
     const inBox = (id, ph) => typing ? `<textarea id="${id}" rows="2" placeholder="${ph}" autocapitalize="sentences" autocomplete="off" spellcheck="false" style="margin-bottom:6px"></textarea>` : "";
-    // 말하기면 녹음·인식, 타이핑이면 쓴 문장을 같은 방식(단어별 대조)으로 채점. 학교 표현은 빈칸 부분이 맞았는지를 봄
-    const grade = (r) => { if (!r) return null; const j = x.sch && school((s) => s.judge(x, r.text, r.via === "타이핑")); return j ? { ...r, ...j } : { ...r, ok: r.score >= 80 }; };
+    // 말하기면 녹음·인식, 타이핑이면 쓴 문장을 같은 방식(단어별 대조)으로 채점. 학교 표현은 빈칸에 들어갈 말만 봄(훈련에서는 문장 전체)
+    const grade = (r, whole) => { if (!r) return null; const j = x.sch && school((s) => s.judge(x, r.text, r.via === "타이핑", whole)); return j ? { ...r, ...j } : { ...r, ok: r.score >= 80 }; };
     const answer = async (target, o, inId) => {
-      if (!typing) return grade(await hearSentence(target, o));
+      const whole = inId !== "curIn"; if (!typing) return grade(await hearSentence(target, o), whole);
       const el = $("#" + inId), v = (el?.value || "").trim();
       if (!v) { el?.focus(); return null; }
-      return grade({ ...wordDiff(target, v, true), text: v, via: "타이핑" });
+      return grade({ ...wordDiff(target, v, true), text: v, via: "타이핑" }, whole);
     };
     box.innerHTML = `<div class="cur-prog"><span>${i + 1}/${queue.length}</span><span class="muted">${x.g ? `🧩 ${kind === "review" ? "문법 복습" : "오늘의 문법"} · ${esc(x.gs.name)}` : kind === "review" ? "🔁 복습" : kind === "test" ? "📝 테스트" : x.sch ? `🏫 ${esc(x.unit.t)}` : `단원 ${x.ui + 1} · ${esc(x.unit.t)}`}</span></div>
       <div class="cur-mode" role="group" aria-label="답하는 방법"><button class="chip ${typing ? "" : "on"}" data-curmode="voice" aria-pressed="${!typing}">🎙 말하기</button><button class="chip ${typing ? "on" : ""}" data-curmode="type" aria-pressed="${typing}">⌨️ 타이핑</button></div>
       ${school((s) => s.strip(x)) || ""}
-      <div class="cur-q"><small class="muted">${x.sch ? `빈칸을 채워 문장 전체를 ${verb} 보세요` : x.g ? `문장 전체를 영어로 ${verb} 보세요` : `영어로 ${verb} 보세요`}</small>${x.sch ? window.ETSchool.ask(x) : `<b>${esc(x.k)}</b>`}${x.g ? `<div class="gram-rule"><span class="tag">${esc(x.gs.name)}</span> ${esc(x.gs.rule)}</div>` : ""}</div>
+      <div class="cur-q"><small class="muted">${x.sch ? window.ETSchool.how(typing) : x.g ? `문장 전체를 영어로 ${verb} 보세요` : `영어로 ${verb} 보세요`}</small>${x.sch ? window.ETSchool.ask(x) : `<b>${esc(x.k)}</b>`}${x.g ? `<div class="gram-rule"><span class="tag">${esc(x.gs.name)}</span> ${esc(x.gs.rule)}</div>` : ""}</div>
       <div id="curHint" class="cur-hint" hidden>${esc(curHint(q.hint))}</div>
       <div id="curOut" class="small" style="min-height:22px;margin:8px 0"></div>
-      ${inBox("curIn", "영어로 써 보세요 (Enter로 확인)")}
+      ${inBox("curIn", `${x.sch ? window.ETSchool.PH : "영어로 써 보세요"} (Enter로 확인)`)}
       <div class="row" style="gap:6px"><button class="btn primary big" id="curMic" style="flex:1">${typing ? "✓ 확인" : "🎙 말하기"}</button><button class="btn" id="curHintBtn">💡 힌트</button><button class="btn" id="curIdk">모르겠어요</button></div>
       <div id="curAns"></div>`;
     let tries = 0, settled = false, lastOk = null, prev = null;
@@ -2563,15 +2631,16 @@ function curSession(queueIn, title, endNote) {
       tries++;
       if (r.ok) { o.innerHTML = `<span class="tag good">${r.score}%</span>${hearHtml(r)}`; reveal(true); return; }
       o.innerHTML = `<span class="tag bad">${r.score}%</span> ${tries < 2 ? (typing ? "고쳐서 한 번 더 확인해 보세요." : "한 번 더 말해 보세요.") : ""}${hearHtml(r)}<div class="row" style="gap:6px;margin-top:4px"><button class="lnk small" id="curSttOk">${typing ? "다른 표현이에요 · AI로 확인" : "제대로 말했는데 잘못 들었어요 ✓"}</button></div>`;
-      $("#curSttOk").onclick = async (e) => {   // 말하기: 음성 인식이 잘못 들은 경우. 타이핑: AI 가 맞다고 할 때만. 통과면 방금 결과를 되돌림
-        const b = e.currentTarget;
+      const check = async (auto) => {   // 말하기: 음성 인식이 잘못 들은 경우. 타이핑: AI 가 맞다고 할 때만. 통과면 방금 결과를 되돌림. auto: 낱말은 다 맞고 순서만 달라서 앱이 바로 물어봄
+        const b = $("#curSttOk"), late = () => { if (auto && tries >= 2 && !settled) reveal(false); };
         if (typing) {
           b.disabled = true; b.textContent = "AI가 확인하는 중…";
-          let c; try { c = await aiAccept(q.ko, q.en, r.text, x.g ? `${x.gs.name} (${x.gs.rule})` : ""); }
-          catch (err) { toast(err.message); if (b.isConnected) { b.disabled = false; b.textContent = "다른 표현이에요 · AI로 확인"; } return; }
+          const mine = (x.sch && school((s) => s.filled(x, r.text))) || r.text;   // 빈칸만 썼으면 문장에 끼워서 물어봄
+          let c; try { c = await aiAccept(q.ko, q.en, mine, x.g ? `${x.gs.name} (${x.gs.rule})` : "", auto); }
+          catch (err) { if (!b.isConnected) return; if (!auto) toast(err.message); b.disabled = false; b.textContent = "다른 표현이에요 · AI로 확인"; return late(); }
           if (!b.isConnected) return;   // 그사이 다음 문제로 넘어감
-          if (!c.ok) { b.outerHTML = `<div class="small" role="status"><b style="color:var(--bad)">아직 틀린 곳이 있어요.</b> ${esc(c.why)}${c.fix !== r.text ? `<br>고치면: <span class="en">${esc(c.fix)}</span>` : ""}</div>`; return; }
-          b.outerHTML = `<div class="small" role="status" style="color:var(--good)">✓ AI 확인: 맞는 표현이에요</div>`;
+          if (!c.ok) { b.outerHTML = auto && tries < 2 ? '<div class="small" role="status"><b style="color:var(--bad)">이 순서로는 쓰지 않아요.</b> 빨간 말의 자리를 바꿔 보세요.</div>' : `<div class="small" role="status"><b style="color:var(--bad)">아직 틀린 곳이 있어요.</b> ${esc(c.why)}${c.fix !== mine ? `<br>고치면: <span class="en">${esc(c.fix)}</span>` : ""}</div>`; return late(); }
+          o.innerHTML = `<span class="tag good">정답</span><div class="small muted">내가 쓴 말: “${esc(r.text)}”</div><div class="small" role="status" style="color:var(--good)">✓ AI 확인: 맞는 표현이에요</div>`;   // 맞는 말에 빨간 표시와 점수를 남기지 않음
         }
         if (!settled) return reveal(true);
         if (lastOk) return;
@@ -2579,7 +2648,8 @@ function curSession(queueIn, title, endNote) {
         { const w = S.wrong.find((y) => !y.del && norm(y.en) === norm(q.en) && (y.src || "").startsWith(q.src) && !(y.reps > 0) && (y.at || "").slice(0, 10) === today()); if (w) S.wrong = S.wrong.filter((y) => y.id !== w.id); save(); }   // 잘못 들은 거라 복습함에서도 뺌
         res.bad--; settled = false; reveal(true); $("#curSttOk")?.remove();
       };
-      if (tries >= 2) reveal(false);
+      $("#curSttOk").onclick = () => check(false);
+      if (typing && r.moved) check(true); else if (tries >= 2) reveal(false);
     };
   };
   const finish = () => {
@@ -3478,9 +3548,9 @@ function renderVault(v) {
 }
 
 // ── 장면 게임(game.js)에 넘겨주는 것: 상태는 동기화 때 통째로 바뀌므로 항상 S 를 다시 읽게 한다 ──
-game((g) => g.init({ get S() { return S; }, save, log, today, addDays, norm, esc, toast, speak, streak, daySent, dueCount: () => dueItems().length, addWrong, shadowResult, exprMark, recordSpeak, hearSentence, hearHtml, wordDiff, hintText, tappable, wrapWords, rvBtn, wdBtn, tapTip, todayScenario, openSheet, closeSheet, startRoleplay, newScenarioSheet, curSession, go, render }));
+game((g) => g.init({ get S() { return S; }, save, log, today, addDays, norm, esc, toast, speak, streak, daySent, dueCount: () => dueItems().length, addWrong, shadowResult, exprMark, recordSpeak, hearSentence, hearHtml, wordDiff, orders, similarity, hintText, tappable, wrapWords, rvBtn, wdBtn, tapTip, todayScenario, openSheet, closeSheet, startRoleplay, newScenarioSheet, curSession, go, render }));
 // ── 원어민 학교(school.js)에 넘겨주는 것 ──
-school((s) => s.init({ get S() { return S; }, aiAccept, save, log, today, addDays, norm, toks, wordToks, editOk, slip, esc, toast, speak, tappable, wrapWords, rvBtn, wdBtn, tapTip, closeQuick, quickOpen: () => !!Q, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
+school((s) => s.init({ get S() { return S; }, aiAccept, save, log, today, addDays, norm, toks, wordToks, editOk, oneOff, slip, justMoved, wordDiff, esc, toast, speak, tappable, wrapWords, rvBtn, wdBtn, tapTip, closeQuick, quickOpen: () => !!Q, sayBtns, hearSentence, openSheet, closeSheet, startRoleplay, curSession, curMark, curTest, curMap, gramOpen, hint: curHint, more: curMoreToday, go, render, tab: () => TAB,
   todayLeft: () => ({ ...curTodayLeft(), doneNew: Math.min(curNewToday(), curQuota()), quota: curQuota(), doneGram: Math.min(gramNewToday(), gramQuota()), gramQuota: gramQuota(), test: !!curTestDue() }),
   gramInfo: (key) => { const g = GRAM_SETS.find((x) => x.key === key), xs = GRAM_LIST.filter((x) => x.gkey === key); return g && { name: g.name, seen: xs.filter((x) => curSt(x.id)).length, n: xs.length }; },
   openMono: (id) => { S.done["mpick:" + today()] = id; monoStep = "listen"; monoLast = null; save(); go("mono"); } }));

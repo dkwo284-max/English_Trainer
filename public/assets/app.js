@@ -223,8 +223,8 @@ function streak() {
   while (any(d)) { n++; d = addDays(d, -1); }
   return n;
 }
-// ── 복습 엔진: 약점 우선 + 잘 아는 문장은 간격을 늘림 + 하루 상한 ──
-const REVIEW_DAILY_CAP = 20;
+// ── 복습 엔진: 약점 우선 + 잘 아는 문장은 간격을 늘림 + 하루 목표 ──
+const REVIEW_DAILY_CAP = 20;   // 하루 목표. 막는 수가 아니라서 다 하면 복습 탭에서 더 이어 할 수 있음
 /** 문장별 기록(예전 문장은 단계·횟수로 추정): 시도·정답·오답·연속 정답 */
 function rvStats(w) {
   const reps = w.reps || 0;
@@ -267,7 +267,7 @@ const savedReviewOf = (sv) => S.wrong.find((w) => !w.del && w.saved && norm(w.en
 const hasKo = (w) => !!String(w.ko || "").trim();   // 뜻을 아직 못 찾은 문장은 물어볼 수 없어 대기 목록에만 둠
 const allDue = () => S.wrong.filter((w) => !w.del && !w.mastered && w.due <= today() && hasKo(w)).sort((a, b) => rvPriority(b) - rvPriority(a));
 const reviewLeftToday = () => Math.max(0, REVIEW_DAILY_CAP - (todayH().review || 0));
-/** 오늘 복습할 문장(우선순위 순, 하루 상한까지). 밀린 건 내일로 */
+/** 오늘 복습할 문장(우선순위 순, 하루 목표까지). 남은 건 더 하거나 내일로 */
 const dueItems = () => allDue().slice(0, reviewLeftToday());
 
 function addWrong(it, mine, res) {
@@ -2713,7 +2713,7 @@ function curMap() {
 let recOpen = new Set(); try { recOpen = new Set(JSON.parse(lsGet("et:rec") || "[]")); } catch {}   // 펼쳐 둔 기록 줄. 이 기기에만 기억
 /** 오늘 할 일 줄들. p = 0~1 진행, n = 고리 안 글자 */
 function homeTasks() {
-  const h = todayH(), sent = dueItems().length, words = wordItems().length, left = sent + words, rd = (h.review || 0) + (h.wordq || 0);
+  const h = todayH(), sent = dueItems().length, words = wordItems().length, left = sent + words, rd = (h.review || 0) + (h.wordq || 0), more = allDue().length;
   const speakN = Math.min(h.speak || 0, 12), writeN = Math.min(h.write || 0, 10), drillN = h.drill || 0, ms = monoStreak(), L = CUR_LIST.length ? curTodayLeft() : null, ld = L ? curNewToday() + gramNewToday() : 0;
   return [
     L && { k: "cur", p: L.left ? ld / (ld + L.left) : 1, n: `${ld}/${ld + L.left}`, t: "오늘 수업", s: L.left ? [L.newLeft && `새 표현 ${L.newLeft}`, L.gNew && `문법 ${L.gNew}`, L.due + L.gDue && `복습 ${L.due + L.gDue}`].filter(Boolean).join(" · ") + "개 남음" : `새 표현 ${curNewToday()}개, 문법 ${gramNewToday()}문장 끝` },
@@ -2721,7 +2721,7 @@ function homeTasks() {
     { k: "mono", p: h.mono ? 1 : 0, n: "0/1", t: "독백 낭독 1개", s: `${todayMono()?.title || "30~60초 소리 내 읽기"}${ms ? ` · 🔥${ms}일째` : ""}` },
     { k: "write", p: writeN / 10, n: `${writeN}/10`, t: "영작 10문장", s: todayWriting().title },
     { k: "train", p: Math.min(drillN / 10, 1), n: `${drillN}/10`, t: "기본동사 · 5형식", s: `오늘 ${drillN}문장 · 목표 10` },
-    { k: "vault", p: left ? rd / (rd + left) : 1, n: `${rd}/${rd + left}`, t: "복습", s: left ? [sent && `문장 ${sent}개`, words && `단어 ${words}개`].filter(Boolean).join(" · ") + " 남음" : rd ? "오늘 복습 끝! 👍" : "오늘은 복습할 것이 없어요" },
+    { k: "vault", p: left ? rd / (rd + left) : 1, n: `${rd}/${rd + left}`, t: "복습", s: left ? [sent && `문장 ${sent}개`, words && `단어 ${words}개`].filter(Boolean).join(" · ") + " 남음" : rd ? `오늘 복습 끝! 👍${more ? ` · 더 할 문장 ${more}개` : ""}` : "오늘은 복습할 것이 없어요" },
   ].filter(Boolean);
 }
 /** 접어 둔 기록 한 줄: 이름 + 한 줄 요약. 누르면 원래 카드 내용이 그 자리에서 펼쳐짐 */
@@ -3374,7 +3374,7 @@ function rvListBind(v) {
 }
 
 // ── 복습 예보(앞으로 2주)와 주별 정답률 ──
-/** 하루 상한까지 하고 남으면 다음 날로 밀림. [{ d, n 그날 새로 나올 문장, from 밀려온 문장, act 하는 몫, left 남는 몫 }] */
+/** 하루 목표까지 하고 남으면 다음 날로 밀림. [{ d, n 그날 새로 나올 문장, from 밀려온 문장, act 하는 몫, left 남는 몫 }] */
 function rvForecast(days = 14) {
   const t0 = today(), by = {}; let from = 0;
   for (const w of S.wrong) if (!w.del && !w.mastered && hasKo(w)) { const d = w.due <= t0 ? t0 : w.due; by[d] = (by[d] || 0) + 1; }
@@ -3410,7 +3410,7 @@ function fcHtml() {
 function fcBind() {
   if (!$("#fcCard")) return; const f = rvForecast(), wk = accWeeks(), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const day = (i) => { FC.d = i; const x = f[i]; $$("#fcBars [data-fc]").forEach((b, k) => b.classList.toggle("on", k === i));
-    $("#fcD").innerHTML = `<b>${i ? `${mmdd(x.d)} (${wday(x.d)})` : "오늘"}</b> ${x.n + x.from ? `${i ? "새로 나올" : "할"} ${x.n}문장${x.from ? ` + 밀려온 ${x.from}문장` : ""}${x.left ? ` → ${x.act}문장 하고 <b>${x.left}문장</b>은 다음 날로` : x.from || !i ? " → 모두 할 수 있어요" : ""}` : i ? "나올 문장이 없어요" : "할 문장이 없어요"}`; };
+    $("#fcD").innerHTML = `<b>${i ? `${mmdd(x.d)} (${wday(x.d)})` : "오늘"}</b> ${x.n + x.from ? `${i ? "새로 나올" : "할"} ${x.n}문장${x.from ? ` + 밀려온 ${x.from}문장` : ""}${!i && !x.act && x.left ? " → 오늘 목표는 끝, 더 안 하면 다음 날로" : x.left ? ` → ${x.act}문장 하고 <b>${x.left}문장</b>은 다음 날로` : x.from || !i ? " → 모두 할 수 있어요" : ""}` : i ? "나올 문장이 없어요" : "할 문장이 없어요"}`; };
   const week = (i) => { const x = wk[i]; if (!x || x.r == null) return; FC.w = i; $$("#acPlot [data-ac]").forEach((b) => b.classList.toggle("on", +b.dataset.ac === i)); $("#acD").innerHTML = `<b>${md(x.m)}~${md(x.end)}</b> ${x.n}문장 중 ${x.ok}문장 정답 <b>${x.r}%</b>`; };
   const on = (sel, key, fn) => { const el = $(sel); if (!el) return; const go = (e) => { const b = e.target.closest(`[data-${key}]`); if (b) fn(+b.dataset[key]); }; el.onclick = go; el.onpointerover = (e) => e.pointerType === "mouse" && go(e); el.addEventListener("focusin", go); };
   on("#fcBars", "fc", day); on("#acPlot", "ac", week); day(0); let k = wk.length - 1; while (k >= 0 && wk[k].r == null) k--; if ($("#acD")) week(k);
@@ -3437,11 +3437,12 @@ function renderVault(v) {
     const total = allDue().length, doneToday = todayH().review || 0;
     const pushed = Math.max(0, total - due.length);
     const tag = (w) => (w.saved ? `<span class="rvtag">☆ 저장</span> ` : "") + rvTag(w);
-    body.innerHTML = `<div class="card">${due.length ? `<div class="row spread"><h3>오늘 복습 ${due.length}문장</h3><span class="small muted">하루 최대 ${REVIEW_DAILY_CAP}문장</span></div>
-        <p class="small muted" style="margin:4px 0 0">자주 틀린 문장 → 처음 보는 문장 → 오래 안 본 문장 순서로 나와요. 많이 맞힌 문장일수록 뒤로 가고 다음 복습까지 간격도 길어져요.${pushed ? ` 나머지 <b>${pushed}</b>문장은 내일 이후로 밀려요.` : ""}</p>
+    body.innerHTML = `<div class="card">${due.length ? `<div class="row spread"><h3>오늘 복습 ${due.length}문장</h3><span class="small muted">하루 목표 ${REVIEW_DAILY_CAP}문장</span></div>
+        <p class="small muted" style="margin:4px 0 0">자주 틀린 문장 → 처음 보는 문장 → 오래 안 본 문장 순서로 나와요. 많이 맞힌 문장일수록 뒤로 가고 다음 복습까지 간격도 길어져요.${pushed ? ` 나머지 <b>${pushed}</b>문장은 끝낸 뒤 더 하거나 내일 이어서 해요.` : ""}</p>
         <div class="rvlist">${due.slice(0, 5).map((w) => `<div class="small">${tag(w)} <span data-wko="${esc(w.id)}">${esc(w.ko)}</span></div>`).join("")}${due.length > 5 ? `<div class="small muted">… 외 ${due.length - 5}문장</div>` : ""}</div>
         <div id="rvQ" style="margin-top:10px"><button class="btn primary big" id="rvGo">복습 시작</button></div>`
-      : total ? `<div class="empty">✅ 오늘 복습 ${doneToday}문장 완료! (하루 최대 ${REVIEW_DAILY_CAP})<br><span class="small">남은 ${total}문장은 내일 이어서 나와요.</span></div>`
+      : total ? `<h3>✅ 오늘 복습 ${doneToday}문장 완료!</h3><p class="small muted" style="margin:4px 0 0">하루 목표 ${REVIEW_DAILY_CAP}문장을 채웠어요. 남은 <b>${total}</b>문장은 지금 더 해도 되고, 그만하면 내일 이어서 나와요.</p>
+        <div id="rvQ" class="row" style="margin-top:10px"><button class="btn primary big" id="rvGo" data-more="${REVIEW_DAILY_CAP}" style="flex:1;width:auto">${Math.min(total, REVIEW_DAILY_CAP)}문장 더 하기</button>${total > 5 ? `<button class="btn" data-more="5">5문장만</button>` : ""}</div>`
       : `<div class="empty">🎉 오늘 복습할 문장이 없어요.<br><span class="small">영작·퀴즈에서 틀린 문장, 저장한 문장(☆), 문장 옆 ‘＋ 복습’을 누른 문장, 문장 체크에 쓴 문장이 여기로 들어와요.</span></div>`}</div>
       ${wordRowHtml()}
       ${fcHtml()}
@@ -3452,7 +3453,11 @@ function renderVault(v) {
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary" id="rvAddGo">검토하기</button><span class="small muted" id="rvAddMsg"></span></div>
         <div id="rvAddOut"></div></details></div>
       ${rvListHtml()}`;
-    if ($("#rvGo")) $("#rvGo").onclick = () => quiz($("#rvQ"), due.map((w) => ({ ko: w.ko, en: w.en, _ref: w })), { kind: "review", onDone: () => render() });
+    if ($("#rvGo")) $("#rvQ").onclick = (e) => {   // 시작, 또는 목표를 채운 뒤 더 하기(data-more: 몇 문장)
+      const b = e.target.closest("#rvGo, [data-more]"); if (!b) return;
+      const box = $("#rvQ"), list = b.dataset.more ? allDue().slice(0, +b.dataset.more) : due; box.onclick = null; box.className = "";
+      quiz(box, list.map((w) => ({ ko: w.ko, en: w.en, _ref: w })), { kind: "review", onDone: () => render() });
+    };
     fcBind(); rvListBind(v);
     $("#rvAddGo").onclick = () => reviewAddCheck(v); ncBind("rvCheck");
     koPaint();

@@ -79,7 +79,7 @@ NZ 생활 구어체 스피킹·영작 훈련 대시보드. 코드(예: `kiwi-246
 ## 순서를 바꾼 문장을 채점할 때
 - `app.js`의 `orders`가 모범 답안의 다른 맞는 순서를 만들고(절, 때, please·actually 같은 곁들인 말, turn on the light/turn the light on, usually·already), `wordDiff`가 그중 내 답에 가장 가까운 것과 견줌. 낱말은 모두 맞아야 통과
 - 뜻이 달라지거나 어색해지는 자리는 만들지 않음(know 뒤의 if·when, only가 있는 문장, 문장 속의 문장 등). 받아쓰기는 들은 순서 그대로 채점
-- 낱말은 다 맞는데 `orders`에 없는 순서면 타이핑에서는 AI에게 한 번 바로 물어봄. AI가 안 되면 '다른 표현이에요 · AI로 확인' 단추가 남음
+- 낱말은 다 맞는데 `orders`에 없는 순서면 타이핑에서는 AI에게 한 번 바로 물어봄. AI가 맞다고 했고 낱말을 고치지 않았을 때만 통과(순서만 다듬어 적은 것은 통과, `aiAccept`). AI가 안 되면 '다른 표현이에요 · AI로 확인' 단추가 남음
 - 's·'d를 is/has, would/had로 푸는 곳은 `apos`
 - 고친 뒤 `node scripts/check-grading.mjs`로 확인(앱 문장 2,300여 개로 만든 순서가 낱말을 잃거나 더하지 않는지도 봄)
 

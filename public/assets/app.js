@@ -577,7 +577,8 @@ async function ai(task, payload, opt = {}) {
 // "다른 표현이지만 맞게 썼어요": 타이핑한 문장은 AI 가 고칠 데 없이 맞다고 할 때만 통과 (철자·전치사까지 그대로 봄)
 async function aiAccept(ko, answer, mine, target = "", auto = false) {   // auto: 앱이 스스로 물어본 것이라 한 번만, 알림 없이, 12초까지만 기다림
   const ask = ai("correct", { ko, answer, mine, target, strict: true }, { quiet: auto }), r = await (auto ? Promise.race([ask, sleep(12000).then(() => { throw new Error("AI 답이 늦어요"); })]) : ask), fix = r.corrected || mine;
-  return { ok: !!r.ok && similarity(fix, mine) >= 100, fix, why: r.why && !looksBroken(r.why) ? r.why : "" };
+  const d = wordDiff(fix, mine, true);   // 맞다고 하면서 순서만 다듬어 적은 것은 고친 것이 아님(2027-01-01 실제 답 37개로 확인). 낱말까지 고쳤으면 틀린 곳이 있는 것
+  return { ok: !!r.ok && (d.score === 100 || d.moved), fix, why: r.why && !looksBroken(r.why) ? r.why : "" };
 }
 
 // ── 공통 렌더 조각 ──────────────────────────────────────
